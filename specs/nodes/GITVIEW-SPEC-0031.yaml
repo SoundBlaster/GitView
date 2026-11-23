@@ -1,8 +1,8 @@
 id: GITVIEW-SPEC-0031
-title: GitView - Static preview and object identity
+title: GitView - Preview and object identity
 kind: spec
 created_at: '2026-11-16T07:11:00Z'
-updated_at: '2026-11-16T19:57:34Z'
+updated_at: '2026-11-22T20:27:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0015
@@ -13,6 +13,9 @@ depends_on:
 - GITVIEW-SPEC-0024
 - GITVIEW-SPEC-0032
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0031.yaml
   predecessor_revision: fef38bd
   root_intent: .specgraph/root_intent.md
@@ -25,12 +28,9 @@ specification:
   - gitview:Issue
   objective: Let the operator inspect a selected object without losing its identity or the originating
     overview.
-  authority_boundary: This node refines the selected first-version static preview. It does not select
-    a native menu implementation, gesture timing, exact transition animation, source-access recovery mechanism
-    or later sliding-preview behavior, and does not establish implementation readiness. When GitHub externally
-    revokes access to a private Repository, the retained-data visibility and local access described here
-    apply while the relevant account remains active. Independently of revocation, while account B is active,
-    the account-switch boundary in 0019 applies. Behavior after returning to A is not selected.
+  authority_boundary: This node refines first-version preview identity and local retention after confirmed
+    private Repository revocation. Sliding inspection behavior follows 0015. Native presentation, timing
+    and implementation readiness remain open. Account isolation follows 0019.
   requirements:
     preview: A recognized long press previews the selected eligible Project, Repository, PR or Issue without
       leaving the overview. It provides readable additional available details beyond the cell and offers
@@ -49,8 +49,9 @@ specification:
     accessibility: Preview, dismissal, explicit opening and return have accessible paths without requiring
       long press or color alone, with object identity and observation limitations available to assistive
       technologies under 0032.
-    future: Sliding inspection across cells remains a later product direction; its activation and gesture
-      arbitration are not required by this node.
+    sliding: Sliding inspection follows 0015. Only an intentional held-finger movement to an eligible
+      cell changes the inspected object; independent refresh or reordering does not silently retarget
+      the preview.
   scenarios:
     same_object: The operator previews PR 42 in Repository A. If the grid reorders while preview remains
       open, it continues to describe that same PR; opening does not select PR 42 from another Repository.

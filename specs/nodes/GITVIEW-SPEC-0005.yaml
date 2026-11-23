@@ -2,13 +2,14 @@ id: GITVIEW-SPEC-0005
 title: GitView - Project composition and membership
 kind: spec
 created_at: '2026-11-15T17:47:00Z'
-updated_at: '2026-11-16T19:42:49Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0001
 depends_on: []
 relates_to: []
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0005.yaml
   predecessor_revision: 1f910ace120a741dfd30d0d998395a8276b03647
   owner_selection: docs/drafts/project-summary-proposal.md
@@ -35,9 +36,8 @@ specification:
       source-identified GitHub repositories. A Project and its repositories remain distinct objects.
     membership: A repository may belong to more than one Project. Repositories from different GitHub organizations
       may belong to the same Project; organization is source metadata, not the Project boundary.
-    default: By default there is one Project per repository. Persistent association with reuse is an agent-authored
-      working candidate, not a selected owner requirement; its recovery protocol and alternative mechanisms
-      require separate refinement.
+    default: A Repository is directly filterable. When the operator creates a Project from a Repository,
+      its initial membership is that Repository. Activity does not create Projects automatically.
     editing: The operator can create, rename and edit a Project and select its repositories. Removing
       membership from one Project does not delete the source repository or alter membership in another
       Project. A saved Project must not become an invalid empty Project; exact editing and recovery interaction
@@ -50,8 +50,7 @@ specification:
       reconcile when evidence permits; otherwise retain the uncertainty without silently duplicating a
       still-possible previous effect. Recovery is not guaranteed when necessary evidence is unavailable.
   open_questions:
-  - How the default setup identifies or offers an existing Project when a repository belongs to several
-    Projects.
+  - How to offer an existing Project when adding a Repository.
   - Project-name validation, edit and creation interaction, and handling of an attempted empty composition.
   - Actual persistence, source identity evidence, access policy and recovery contracts for the selected
     design.
@@ -65,7 +64,6 @@ acceptance:
   organizations.
 - A valid membership change affects its selected Project without changing GitHub or another Project's
   membership.
-- The default of one Project per Repository is distinguished from the persistent-association mechanism
-  not selected by the owner.
+- Explicit creation from one Repository preserves the distinction between Project and Repository.
 - Unknown identity, unavailable configuration and an indeterminate save do not become a confirmed absence
   or safe duplicate.

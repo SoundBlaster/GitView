@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0045
 title: GitView - Repository selection and setup outcomes
 kind: spec
 created_at: '2026-11-16T08:41:00Z'
-updated_at: '2026-11-16T19:51:27Z'
+updated_at: '2026-11-22T20:26:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0022
@@ -15,6 +15,7 @@ depends_on:
 - GITVIEW-SPEC-0036
 - GITVIEW-SPEC-0038
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0045.yaml
   predecessor_revision: 9c598dd
   default_mechanism_review: docs/drafts/project-default-association-review-20261115.md
@@ -28,14 +29,9 @@ specification:
   - gitview:projectIncludesRepository
   objective: Keep Repository selection and the outcome of creating or reusing Project configuration understandable
     when source or save evidence is incomplete.
-  authority_boundary: The owner selected one Project per Repository as the default and allowed a Project
-    to contain multiple Repositories and a Repository to belong to multiple Projects. Explicit-confirmation
-    batch setup, persistent default association and detailed reuse behavior are agent-authored candidates
-    rather than selected mechanisms. This node does not require multi-selection or choose exact native
-    setup controls, transaction architecture or implementation readiness. When GitHub externally revokes
-    access to a private Repository, the retained-data visibility and local access described here apply
-    while the relevant account remains active. Independently of revocation, while account B is active,
-    the account-switch boundary in 0019 applies. Behavior after returning to A is not selected.
+  authority_boundary: Projects are optionally created and managed by the operator. Repository discovery
+    and Activity access are independent of Project creation. External revocation and account switching
+    follow 0019.
   requirements:
     pending: A selection or intended setup is distinct from a successfully saved Project and does not
       by itself establish source access or observed PR and Issue work. An empty selection does not become
@@ -43,12 +39,8 @@ specification:
     identity: Interpret a selected entry using supported Repository identity under 0002 and 0038. Equal
       names or positions alone do not prove two Repositories identical; an unresolved identity remains
       unresolved instead of silently being matched to another Project.
-    default: Support a default of one Project per eligible Repository under 0005 and 0022; this does not
-      limit the later composition of a Project. If a multi-Repository default selection is supported,
-      its default is a separate Project for each Repository rather than one silently combined Project;
-      this does not require multi-selection. How an existing default is recognized, offered or reused
-      when the Repository appears in several Projects remains open; do not silently treat an arbitrary
-      containing Project as the selected default.
+    default: A Repository can be the initial member of an explicitly created Project. Selecting or discovering
+      a Repository in Activity has no Project-creation effect.
     outcome: Distinguish a supported successful local save from confirmed non-application, pending work
       and an indeterminate outcome. When multiple setup effects are supported, keep their actual outcomes
       and Repository identities attributable rather than claiming all succeeded or treating one result
@@ -78,19 +70,18 @@ specification:
       duplicating effect or claim that cancellation undid the confirmed save.
     unresolved_identity: A source entry has a familiar name but insufficient identity evidence. Do not
       attach it to an existing Project merely from that name; preserve the unresolved state.
-    shared_membership: One Repository already belongs to two Projects. Its presence in either Project
-      alone does not establish which one is a default association.
+    shared_membership: One Repository already belongs to two Projects. Use the Project explicitly chosen
+      by the operator for a membership edit.
   open_questions:
-  - Setup and confirmation interaction, whether multi-selection is supported, and default-association
-    or alternative reuse design.
+  - Setup and confirmation interaction, whether multi-selection is supported, and how to offer existing
+    Projects.
   - Evidence and recovery for a submitted operation whose outcome cannot be confirmed.
   - Native feedback and accessibility details for partial discovery, cancellation and per-effect outcomes.
   ontology_status: Project, Repository and User use selected ontology vocabulary; a selection or saved
     membership does not itself prove an actor's motive or a particular ontology action.
 acceptance:
 - Repository selection is distinguishable from a successfully saved Project and from a loaded work collection.
-- The default of one Project per Repository remains distinct from the unselected persistent-association
-  mechanism.
+- Discovering or filtering by a Repository does not create a Project.
 - Confirmed saved, failed or indeterminate setup effects are not silently conflated; an uncertain effect
   is not blindly duplicated.
 - Partial source discovery is not reported as a confirmed empty inventory, and cancellation or failure

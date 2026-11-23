@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0020
 title: GitView - Product journey and acceptance direction
 kind: spec
 created_at: '2026-11-15T22:03:00Z'
-updated_at: '2026-11-16T20:05:42Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0001
@@ -25,6 +25,9 @@ depends_on:
 relates_to:
 - GITVIEW-SPEC-0021
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0020.yaml
   predecessor_revision: 5bae442
   root_intent: .specgraph/root_intent.md
@@ -51,16 +54,12 @@ specification:
     while account B is active, the account-switch boundary in 0019 applies. Behavior after returning to
     A is not selected.
   journey:
-    setup: An operator can connect GitHub, select eligible Repositories and establish Projects. One Project
-      per Repository is the default; Projects may contain multiple Repositories and share them. Selection
-      or connection alone does not prove a saved Project or observed work. Incomplete discovery and failed
-      or uncertain saves remain distinguishable. Authorization cancellation, explicit denial, network
-      failure and confirmed empty source are distinct; cancellation or failure leaves an available path
-      to continue where supported.
-    overview: The operator can identify permitted Projects, inspect available summaries and navigate through
-      members or actionable signals to work, preserving source context and truthful coverage. Source restrictions
-      are subject to the applicable policy. Any claimed unique portfolio total deduplicates shared supported
-      identities.
+    setup: Connecting or restoring an account opens Activity. Repository discovery supplies source filters
+      immediately as observations become available. Creating Projects is an optional later step. Cancellation,
+      source errors and incomplete discovery remain distinguishable.
+    overview: The operator sees supported work across the account. Project or Repository selects the source
+      scope and kind and lifecycle can narrow it. Changes to filters update the same overview, including
+      its daily intensity. Shared identities count once.
     current_work: Today includes older unfinished work and work completed during the current user-local
       calendar day. Applicable PR and Issue lifecycle states remain visible without saved exclusions.
       Explicit filters persist, and the selected historical merged-counter transition temporarily overrides
@@ -68,12 +67,11 @@ specification:
       retains the counter's own period and scope rather than becoming ordinary Today; access and coverage
       limitations remain applicable. Other signal-origin transitions preserve filters belonging to the
       signal’s originating scope; unrelated filters do not narrow a signal outside that scope under 0092.
-    inspection: A Photos-inspired grid changes density with pinch and accessible alternatives. Each eligible
-      confirmed PR or Issue in the selection has one cell. First-version long-press preview of an eligible
-      Project, Repository, PR or Issue reveals permitted detail and offers explicit opening of the same
-      object or dismissal without navigation, preserving valid origin context; accessible alternatives
-      remain available. Object overviews preserve independent states and offer source and sharing routes
-      when eligible. Sliding preview and deeper PR exploration are later directions.
+    inspection: A zoomable grid changes detail continuously with pinch and accessible alternatives. Each
+      eligible confirmed PR or Issue in the current-work selection has one cell. Long press previews eligible
+      content; holding and sliding updates one bubble under 0015. Explicit opening preserves identity
+      and valid origin context. The calendar reveals historical day events under 0018. Deeper PR exploration
+      remains a later direction.
     data_and_metrics: Reuse eligible saved observations, request bounded refresh, show scoped errors and
       truthful freshness, and distinguish incomplete from empty. Metrics retain unit, scope and coverage;
       historical charts require sufficient evidence and do not fabricate zeros. Project historical graphs
@@ -82,25 +80,18 @@ specification:
     accessibility: Essential interactions do not rely on color or a single gesture; supported accessibility
       context and alternatives remain available, including for preview.
   scenarios:
-    supported_path: An operator connects an account, selects eligible Repositories and completes supported
-      Project setup. With applicable observations and access, the operator opens work, adjusts density,
-      previews an object and can open its source if an eligible link exists.
+    supported_path: An operator connects an account with no Projects. Activity shows available work. The
+      operator changes scale, previews an object and opens its source when eligible.
     completion: With complete coverage, unchanged scope and access, 100 distinct PRs in Today include
       95 merged on the same local calendar day. With no lifecycle exclusion they remain visible as their
       own cells; a saved merged exclusion may hide them.
     missing_data: A Project has a supported prior observation for one scope and another scope fails to
       refresh. The permitted last-known facts retain their own time and the affected failure is visible
       without claiming complete current data.
-    setup_with_partial_discovery: A first-time operator connects GitHub. Discovery returns Repository
-      A but does not establish whether the remaining scope is complete. A is independently eligible and
-      the required setup operations succeed. The operator can identify the limitation, choose A and complete
-      the supported default setup. A saved Project is distinct from the selection, and its work can still
-      be loading or unobserved rather than confirmed empty.
-    today_preview_return: An eligible PR in a selected Project is confirmed merged during the user's local
-      day and no saved lifecycle exclusion hides it. The same PR remains in Today; the operator can change
-      density, preview and explicitly open it, then return to the valid Project, Repository scope, period,
-      filter and density context without replacing the PR by another object. An explicit unfinished-only
-      filter may hide it without modifying the source PR.
+    setup_with_partial_discovery: Discovery returns Repository A with incomplete coverage. The operator
+      can inspect available work from A, recognize the limitation and continue without creating a Project.
+    today_preview_return: A PR merged during the user's local day stays in Today unless filtered out.
+      Preview and explicit opening retain the active source, period, applicable filters and density.
     revoked_after_observation: The relevant account remains active throughout this scenario. A private
       Repository already has saved Project and work observations when GitHub confirms revocation for the
       relevant account. The operator can still find and inspect the saved local information with the revocation
@@ -124,8 +115,8 @@ specification:
   ontology_status: The selected local ontology is owner-approved; a product journey does not establish
     specific actor motivations or ontology approval.
 acceptance:
-- The described supported path connects Project setup, overview, work selection, inspection and an eligible
-  GitHub source route.
+- The connected account opens Activity without Project setup and supports filtering, inspection and source
+  handoff.
 - Unfinished and same-day completed work, persistent filters and the bounded historical merged-counter
   override retain their distinct meanings.
 - Refresh failures, restricted or incomplete data and unavailable history are not presented as confirmed

@@ -1,8 +1,8 @@
 id: GITVIEW-SPEC-0018
-title: GitView - Possible calendar view and later depth
+title: GitView - Activity calendar and semantic zoom
 kind: spec
 created_at: '2026-11-15T22:11:00Z'
-updated_at: '2026-11-16T20:02:31Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0001
@@ -12,6 +12,9 @@ depends_on:
 relates_to:
 - GITVIEW-SPEC-0015
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0018.yaml
   predecessor_revision: 70feca6
   root_intent: .specgraph/root_intent.md
@@ -24,50 +27,45 @@ specification:
   - gitview:Repository
   - gitview:PullRequest
   - gitview:Issue
-  objective: Describe the owner-envisaged farthest calendar view over work intensity and preserve deeper
-    PR exploration as a possible later direction.
-  authority_boundary: The owner envisages a contribution-style daily calendar at the farthest zoom and
-    a further pinch out from Today to reach it. Its inclusion in the first version, precise interaction,
-    activity definition, data source, colours and implementation remain open. Deeper in-app PR exploration
-    remains a separate later direction; this node does not assert either feature exists.
+  objective: Provide an activity calendar that continuously reveals day events and richer event cards
+    within the same Activity workspace as Today.
+  authority_boundary: The ActivityZoom prototype establishes calendar semantic zoom and inspection. Activity
+    includes the calendar as its broadest scale. Historical coverage, exact aggregation and deeper in-app
+    PR exploration remain open.
   directions:
-    calendar: At the envisaged farthest overview, each calendar cell represents a day and its visual intensity
-      communicates how much work occurred in that day for the applicable selected Project scope. The scope
-      can be all Projects or selected Projects, including a filter such as active Projects. Cells represent
-      time, not Project, Repository, PR or Issue identities. Specific activity units, event types, aggregation
-      and evidence remain open.
-    semantics: The cell conveys work intensity, not individual red CI or other health indicators. Do not
-      equate contribution activity with completed work, successful CI or review approval. Missing history
-      is not a confirmed zero; evidence and access limitations remain visible. Green, light or neutral
-      appearance are examples rather than a selected palette.
+    calendar: At the farthest overview, each cell represents a day and its intensity communicates how
+      much work occurred in the account scope after the active Project or Repository, kind and lifecycle
+      filters. A day is a time cell; activity units, historical evidence and source mappings remain to
+      be defined.
+    semantics: The day intensity represents work volume, not CI or review health. When a day expands,
+      its contained events become distinguishable by kind, as in the prototype. Missing history remains
+      distinguishable from a confirmed zero.
     later_pr_depth: Exploration within a PR can be considered later. The selected present overview and
       source handoff do not imply an in-app diff, individual thread or check-run detail browser.
-    independence: The selected first-version work grid, long-press preview and object overview do not
-      depend on completing calendar, deeper PR exploration or sliding preview; whether to include the
-      calendar in that version is not selected.
-    navigation: The owner expects an additional pinch-out from the Today view to enter the calendar. Exact
-      thresholds, return behavior and accessible alternatives require refinement; no availability guarantee
-      or first-version commitment follows from this direction.
+    independence: Calendar events and current PR or Issue objects have distinct meanings. A work item
+      retains one cell in Today under 0007. History can show separately evidenced actions for that same
+      item on their dates.
+    navigation: Further pinch out from Today reaches the daily calendar. Pinch in over a day continuously
+      reveals its events on the same surface, then progressively larger and more detailed event cards.
+      Pinch out reverses the reveal. The pinch-start location anchors the transition; double tap steps
+      deeper and from the deepest checkpoint returns to overview. Drag pans the surface in two axes.
   open_questions:
   - Which work events and aggregation determine daily intensity, what evidence and access are required,
-    and how active Project filtering is defined.
-  - Whether to include the calendar in the first version; exact pinch-out threshold, return and accessible
-    navigation.
+    and how to disclose missing coverage.
+  - Pinch threshold and accessible navigation between Today and the calendar.
   - Whether week, month or year views are useful, and their presentation and period semantics.
   - Whether and when to select deeper in-app PR exploration and its boundaries.
   ontology_status: Metric, Project, Repository, PullRequest and Issue use selected ontology vocabulary;
     a calendar cell does not establish a new entity.
-  scenario_candidate: In the envisaged calendar, further pinch out from Today leads to a day-cell view
-    whose intensity reflects work in the applicable selected Project scope. If history for a day is unavailable,
-    it is not described as an observed zero.
+  scenario_candidate: With available daily history, the operator zooms from intensity cells into a day
+    and inspects individual events while adjacent days remain in the same spatial overview. Zooming out
+    restores the calendar. Unavailable history is not described as an observed zero.
 acceptance:
 - Calendar day cells in this envisaged time view are not confused with Project, Repository or work-object
   identity cells.
 - An unavailable historical value is not described as a confirmed zero.
 - Contribution activity is not equated with completed work, successful CI or approved review.
-- Calendar and deeper PR browsing are not prerequisites for the first-version grid and preview; whether
-  the calendar itself is included in that version remains open.
-- The envisaged calendar uses daily work intensity for its applicable selected Project scope; cells do
-  not show individual CI or health indicators, and the exact intensity definition remains open.
-- The owner-envisaged route reaches the calendar by further pinch-out from Today; exact interaction and
-  inclusion in the first version remain open.
+- The envisaged calendar uses daily work intensity for its applicable account and filter scope; cells
+  do not show individual CI or health indicators, and the exact intensity definition remains open.
+- Further pinch out from Today reaches the calendar; pinch in continuously reveals day events and richer
+  cards in Activity.

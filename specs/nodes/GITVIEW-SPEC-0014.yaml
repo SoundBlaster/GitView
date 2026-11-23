@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0014
 title: GitView - Zoomable grid
 kind: spec
 created_at: '2026-11-15T21:21:00Z'
-updated_at: '2026-11-16T19:45:17Z'
+updated_at: '2026-11-22T20:28:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0006
@@ -10,6 +10,9 @@ depends_on:
 - GITVIEW-SPEC-0007
 relates_to: []
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0014.yaml
   predecessor_revision: 852649f
   dense_prototype: docs/drafts/dense-overview-prototype.md
@@ -24,15 +27,14 @@ specification:
   - gitview:Issue
   objective: Provide a Photos-inspired grid that moves between dense overview and more detailed cards
     within a stable scope.
-  authority_boundary: The owner selected discrete pinch density levels and a transition to the next level
-    at maximum cell size. The maximum depends on grid width and the chosen maximum cell size in points;
-    its numerical value, target anchoring, native layout and gesture coordination remain open.
+  authority_boundary: The ActivityZoom prototype is the selected reference for continuous semantic zoom,
+    stationary pinch-start anchoring, day-to-event reveal and sliding inspection. Precise thresholds,
+    native layout, accessibility adaptations and release scope remain open.
   requirements:
-    density: Pinch increases or decreases grid detail through discrete density levels. Within a level
-      and before its boundary, changes preserve the current scope, selected period, filters and selected
-      objects. When an expanding cell reaches its maximum size, the gesture triggers a transition to the
-      corresponding next level; the maximum depends on grid width and the chosen maximum cell size in
-      points.
+    density: Pinch continuously changes scale and visible detail while preserving the current scope, selected
+      period and filters. A calendar day reveals its events as the operator zooms in; event cards reveal
+      more detail as they grow. On release, the view settles to a stable zoom checkpoint. Other level
+      transitions retain their intended target.
     independent_changes: Source observations or membership may independently change the selection; a zoom
       gesture does not guarantee a fixed dataset when other events occur. Preserve the focused identity
       where possible and convey incomplete coverage.
@@ -42,42 +44,36 @@ specification:
     recognition: Distinguish PR and Issue at compact scale and expose meaningful state without relying
       on color alone. More information can appear as cells grow; content adapts to available space and
       text size.
-    navigation: A boundary transition enters the intended object or scope at the next level; do not infer
-      a different target when it is ambiguous. Return retains valid scope, applicable filters and scale
-      and restores position when possible. How the target is established and exact reverse-transition
-      behavior remain open.
-    preview: First-version long-press preview supports inspecting an object before opening it. A later
-      sliding rich preview lets the operator inspect neighboring cells without leaving the dense overview;
-      its activation and gesture arbitration remain open.
+    navigation: Calendar zoom reveals a day and its events continuously under 0018. Explicit object opening
+      and return preserve the intended identity and valid scope, period and filters; an unavailable or
+      ambiguous target is not silently replaced.
+    preview: Long press reveals details without leaving the overview. While holding, the operator can
+      slide across eligible cells and inspect them in one bubble; releasing leaves it visible until dismissed
+      or another supported interaction changes it. Explicit object opening remains available under 0015.
     accessibility: Offer an accessible way to change density and open or inspect an object without requiring
       pinch, precise tiny targets or color alone. Adapt layout for large text rather than forcing the
       illustrative column count.
     appearance: Prefer iOS system appearance, colors, typography and SF Symbols with restrained Liquid
       Glass in keeping with the selected Apple Look; exact components remain subject to design and platform
       validation.
-    calendar_direction: The owner envisages a further pinch out from Today to a farthest calendar of daily
-      work intensity in the applicable Project scope under 0018. This proposed outward transition is distinct
-      from the selected expanding-cell maximum; precise threshold, gesture details and first-version scope
-      remain open.
+    calendar_direction: Pinching outward from Today reaches the farthest daily activity calendar under
+      0018. Pinching into a day reveals its events continuously in the same Activity surface.
   scenarios:
     pinch: A filtered selection contains 100 confirmed objects and no independent data change occurs.
-      Pinch increases detail through discrete steps while preserving the selection until the maximum cell-size
-      boundary is reached; at the boundary the intended next-level transition occurs when the target is
-      unambiguous.
+      Pinch changes visual detail continuously while preserving the selection and settling at a stable
+      checkpoint on release.
     large_text: When the illustrative eight columns cannot present legible content at the selected text
       size, adapt the layout rather than shrinking required content merely to preserve eight columns.
-    ambiguous_target: At the maximum-size boundary, if the intended target is unavailable or ambiguous,
-      do not substitute another object; preserve a coherent view and offer a meaningful available fallback
-      under 0024.
+    ambiguous_target: If an intended target becomes unavailable or ambiguous during navigation, do not
+      substitute another object; offer a supported fallback under 0024.
   open_questions:
-  - Native collection behavior, zoom anchors, transitions and gesture conflicts, and measured device performance.
+  - Native collection behavior, transitions and gesture conflicts, and measured device performance.
   - Exact object cues at each density, accessible controls and changed-origin recovery interaction.
   ontology_status: Project, Repository, PullRequest and Issue use selected ontology vocabulary; presentation
     does not establish ontology approval.
 acceptance:
-- Pinch changes detail in discrete steps; on reaching maximum cell size it transitions to the intended
-  next level when the target is unambiguous, with the threshold depending on grid width and maximum cell
-  size in points.
+- Pinch changes detail continuously around its initial anchor and settles at a stable checkpoint on release.
+  Calendar days reveal their events on zoom-in under 0018.
 - Dense view supports the intended scale of approximately 100 simultaneously visible objects without treating
   illustrative object and column counts as fixed device-independent requirements.
 - Object type and meaningful state remain accessible without reliance on color or pinch alone.

@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0074
 title: GitView - Overview levels and scope transitions
 kind: spec
 created_at: '2026-11-16T08:44:00Z'
-updated_at: '2026-11-16T19:55:33Z'
+updated_at: '2026-11-22T20:27:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0006
@@ -16,6 +16,9 @@ depends_on:
 - GITVIEW-SPEC-0035
 - GITVIEW-SPEC-0047
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0074.yaml
   predecessor_revision: 9bbf79f
   owner_selection: docs/drafts/project-summary-proposal.md
@@ -32,10 +35,10 @@ specification:
   - gitview:PullRequest
   - gitview:Issue
   - gitview:projectIncludesRepository
-  objective: Let the operator move from an overview of Projects into the relevant Repository or work scope
-    without losing identity or navigation context.
-  authority_boundary: Single-Repository entry, Project-wide work entry for a multi-Repository Project,
-    member list in Project settings and actionable signal navigation are selected. Exact native transitions,
+  objective: Preserve the current Activity surface and context as the operator changes between broad account
+    work, a Project filter and a direct Repository filter.
+  authority_boundary: Project and Repository filters update Activity in place. Its Project management
+    supports member inspection and actionable signals retain their actual origin. Exact native transitions,
     target anchoring and layout remain open; this node does not establish implementation readiness. When
     GitHub externally revokes access to a private Repository, the retained-data visibility and local access
     described here apply while the relevant account remains active. Independently of revocation, while
@@ -57,13 +60,11 @@ specification:
       merged-counter case concerns a counter whose originating scope includes merged PRs; a saved exclusion
       outside that origin does not narrow its destination. A counter defined inside a merged-excluding
       scope instead retains that origin scope.
-    ordinary_entry: Ordinary entry to a multi-Repository Project opens its Project-wide PR and Issue grid
-      across the applicable member scope; the Repository list is available in Project settings. Preserve
-      member inspection, per-Repository work and actionable signal routes.
-    density: Pinch or an accessible equivalent changes density in discrete steps within the current scope
-      under 0035. On reaching the maximum cell size, pinch enters the corresponding next level when the
-      intended target is unambiguous under 0014; this intentional transition preserves the selected target
-      and its context.
+    ordinary_entry: Selecting a Project in Activity applies its confirmed membership in place. The member
+      list is available in Project management; direct Repository filters are independent.
+    density: Pinch continuously changes grid density within the current scope and settles to a stable
+      checkpoint on release under 0035. A calendar day reveals events under 0018; explicit navigation
+      retains its target and context.
     identity: A Repository shared by several Projects retains the actual Project origin from which it
       was opened. The same name or position does not justify silently substituting another Project or
       Repository.
@@ -76,15 +77,13 @@ specification:
       fallback without silently representing a different Project as the original.
     accessibility: The operator can navigate and inspect applicable Projects, members and work without
       relying solely on pinch, color or a precise tiny target under 0032.
-    calendar_direction: The owner envisages further pinch out from Today reaching the daily work-intensity
-      calendar under 0018; this is an outward transition and does not alter the maximum-cell-size rule
-      for zooming in. Exact interaction and first-version inclusion remain open.
+    calendar_direction: Further pinch out from Today reaches the daily activity calendar under 0018. Pinch
+      in reveals the events of a day continuously. Both scales are part of Activity.
   scenarios:
     single_member: A Project contains one Repository. The operator reaches its PR and Issue work without
       a duplicate intermediate Repository screen and can still identify both Project and source Repository.
-    multi_member: A Project contains two Repositories from different organizations. Ordinary entry opens
-      one grid with work across the Project; its member list is available in Project settings and each
-      member remains inspectable.
+    multi_member: A Project contains two Repositories from different organizations. Selecting its filter
+      shows work from both in the same grid, with member editing in settings.
     shared_repository: A Repository belongs to Projects A and B and is opened from A. Returning preserves
       A as the originating Project rather than silently switching to B.
     signal_selection: A supported Project failed-CI signal is opened. The destination covers its applicable
@@ -111,5 +110,4 @@ acceptance:
   and return preserve the intended target and applicable context.
 - Confirmed private Repository revocation does not hide already saved local Project or member information
   under 0019.
-- Ordinary entry to a multi-Repository Project opens its Project-wide work grid, with its member list
-  available in Project settings.
+- Selecting a Project changes the Activity selection in place, with its member list in settings.

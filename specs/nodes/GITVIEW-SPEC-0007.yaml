@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0007
 title: GitView - Today work grid and lifecycle filters
 kind: spec
 created_at: '2026-11-15T19:23:00Z'
-updated_at: '2026-11-16T19:43:05Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0001
@@ -10,6 +10,9 @@ depends_on: []
 relates_to:
 - GITVIEW-SPEC-0005
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0007.yaml
   predecessor_revision: 256e9dbf865f54deabe1ac3844ce21a98ca690ac
   all_states_and_filters: conversation_memory/sketches/gitview/revisions/ed322706b55a4798a4328a69982fcbae/notes.hc
@@ -24,13 +27,14 @@ specification:
   - gitview:Repository
   - gitview:PullRequest
   - gitview:Issue
-  objective: Let the operator see current work and today's completed work together in a compact Project
+  objective: Let the operator see current work and today's completed work together in a compact Activity
     grid and narrow it explicitly.
   authority_boundary: This node records the selected Today and lifecycle-filter outcomes, not the complete
     predecessor draft, ontology approval, source integration, storage mechanism or implementation readiness.
   requirements:
-    scope: Today provides an overview of applicable PRs and Issues in the selected Project and their source
-      Repository context. Membership and access eligibility remain subject to their respective contracts.
+    scope: Today shows applicable PRs and Issues in the connected account's available repositories. An
+      optional Project or Repository choice and the independent kind and lifecycle filters narrow Activity,
+      including Today and the calendar. Source eligibility and membership still apply.
     time: Unfinished work remains eligible even if it began on an earlier day. Work completed during the
       current calendar day remains eligible. The day uses the user's local time zone. Completion on the
       previous day alone does not qualify an object for the new Today; other applicable conditions may
@@ -49,9 +53,8 @@ specification:
     observations: Incomplete or failed refresh, missing pages or unknown status do not prove a merge,
       deletion or empty selection. Last supported permitted observations retain their freshness and access
       limitations; an unfiltered grid is not proof of complete GitHub coverage.
-    calendar_direction: The owner envisages zooming out further from Today to reach a calendar of daily
-      work intensity for the applicable selected Project scope under 0018. Calendar inclusion in the first
-      version and exact interaction remain unselected.
+    calendar_direction: Further pinch out from Today reaches the daily activity calendar under 0018. Pinch
+      in reveals events for a day continuously. Historical event mappings remain open.
   scenarios:
     completion: With complete coverage and unchanged scope and access, 100 distinct PRs in Today remain
       100 visible cells after 95 are confirmed merged during the current local day, if no lifecycle exclusion
