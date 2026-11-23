@@ -20,6 +20,7 @@ scope:
     - Select a compact review indicator from independent source review requests, decisions and thread coverage without inferring merge readiness.
     - Build local-calendar merged PR counts only when history coverage is sufficient.
     - Count currently closed Issues by latest closure reason and reuse the same rule for selection.
+    - Calculate a vertically anchored scroll offset without performing UI transitions.
   excludes:
     - GitHub integration, persistence, identity, UI and additional inclusion conditions.
 provides:

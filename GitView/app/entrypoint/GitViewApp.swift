@@ -40,15 +40,46 @@ private struct SessionRestoreFixture: View {
         let store: KeychainCredentialStore
         let manager: GitHubSessionManager
         let projectURL: URL
+        let defaults: UserDefaults
+    }
+
+    private static let discovery = GitHubDiscovery(client: GitHubDiscoveryClient { request in
+        let json = request.url?.path == "/user/installations"
+            ? #"{"total_count":1,"installations":[{"id":1}]}"#
+            : #"{"total_count":2,"repositories":[{"id":101,"full_name":"fixture/one","private":false,"node_id":"node-101"},{"id":102,"full_name":"fixture/two","private":false,"node_id":"node-102"}]}"#
+        return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    })
+
+    private static let work = GitHubWorkClient { request in
+        let id = String(data: request.httpBody ?? Data(), encoding: .utf8)?.contains("node-102") == true ? 102 : 101
+        let openedAt = id == 101 ? Date.now : Calendar.current.date(byAdding: .day, value: -1, to: .now)!
+        let now = openedAt.ISO8601Format()
+        let repo = id == 101 ? "fixture/one" : "fixture/two"
+        let issue = """
+        {"id":"activity-issue-\(id)","number":7,"title":"Issue in \(repo)","url":"https://github.com/\(repo)/issues/7","state":"OPEN","createdAt":"\(now)","updatedAt":"\(now)"}
+        """
+        let pull = """
+        {"id":"activity-pr-\(id)","number":8,"title":"Pull request in \(repo)","url":"https://github.com/\(repo)/pull/8","state":"OPEN","createdAt":"\(now)","updatedAt":"\(now)"}
+        """
+        let json = """
+        {"data":{"node":{"id":"node-\(id)","fullDatabaseId":"\(id)","nameWithOwner":"\(repo)","isPrivate":false,"issues":{"nodes":[\(issue)],"pageInfo":{"hasNextPage":false}},"pullRequests":{"nodes":[\(pull)],"pageInfo":{"hasNextPage":false}}}}}
+        """
+        return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 
     var body: some View {
         Group {
             if let configured {
-                ConnectionPage(store: configured.store, sessionManager: configured.manager, libraryLoader: { account in
+                ConnectionPage(store: configured.store, sessionManager: configured.manager, discovery: Self.discovery, workClient: Self.work,
+                    activityLoader: { library, manager in
+                        ActivityModel(library: library, sessionManager: manager, discovery: Self.discovery, workClient: Self.work,
+                            openCache: { try WorkCache(url: configured.projectURL.deletingLastPathComponent().appendingPathComponent("activity.sqlite")) },
+                            defaults: configured.defaults)
+                    }, libraryLoader: { account in
                     if ProcessInfo.processInfo.arguments.contains("--gitgrid-ui-test-session-store-failure") { throw ProjectStoreError.invalidStoredData }
                     return try ProjectLibrary(accountID: account, store: ProjectStore(url: configured.projectURL))
                 })
+                .defaultAppStorage(configured.defaults)
             } else { ProgressView() }
         }
         .task {
@@ -62,9 +93,9 @@ private struct SessionRestoreFixture: View {
                 let store = KeychainCredentialStore(service: "gitgrid.ui.restore.\(fixtureID.uuidString)", account: "fixture")
                 if !existing {
                     let library = try ProjectLibrary(accountID: 1, store: ProjectStore(url: url))
-                    try library.create(name: "Restored Project", repository: RepositoryReference(id: 101, fullName: "fixture/one", isPrivate: false))
-                    guard let project = library.projects.first else { return }
-                    try library.setSyncPaused(true, repositoryID: 101, projectID: project.id)
+                    if !ProcessInfo.processInfo.arguments.contains("--gitgrid-ui-test-activity-no-projects") {
+                        try library.create(name: "Restored Project", repository: RepositoryReference(id: 101, fullName: "fixture/one", isPrivate: false))
+                    }
                     let expired = ProcessInfo.processInfo.arguments.contains("--gitgrid-ui-test-session-expired")
                     if !ProcessInfo.processInfo.arguments.contains("--gitgrid-ui-test-session-empty") {
                         try store.save(identity: GitHubIdentity(id: 1, login: "fixture"),
@@ -73,7 +104,8 @@ private struct SessionRestoreFixture: View {
                     }
                 }
                 let manager = GitHubSessionManager(load: { try store.load() }, save: { _, _, _ in }, refresh: { _ in throw SessionRefreshError.reauthorizationRequired })
-                configured = Configuration(store: store, manager: manager, projectURL: url)
+                let defaults = UserDefaults(suiteName: "gitgrid.ui.restore.\(fixtureID.uuidString)")!
+                configured = Configuration(store: store, manager: manager, projectURL: url, defaults: defaults)
             } catch { assertionFailure("Could not create session restoration fixture: \(error)") }
         }
     }

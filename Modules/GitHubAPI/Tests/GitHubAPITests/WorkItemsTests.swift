@@ -3,6 +3,20 @@ import Testing
 @testable import GitHubAPI
 
 struct WorkItemsTests {
+    @Test func preservesCreationTimeForUndrilledActivity() async throws {
+        let client = GitHubWorkClient { request in
+            let query = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
+            #expect((query?["query"] as? String)?.contains("createdAt") == true)
+            let response = #"{"data":{"repository":{"databaseId":42,"issues":{"nodes":[{"id":"I","number":7,"title":"Work","url":"https://github.com/a/b/issues/7","state":"OPEN","createdAt":"2026-11-02T11:00:00Z","updatedAt":"2026-11-18T10:00:00Z"}],"pageInfo":{"hasNextPage":false}},"pullRequests":{"nodes":[],"pageInfo":{"hasNextPage":false}}}}}"#
+            return (Data(response.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let page = try await client.firstPage(token: "token", repositoryID: 42, fullName: "a/b")
+        let issue = try #require(page.items.first)
+        #expect(issue.createdAt == ISO8601DateFormatter().date(from: "2026-11-02T11:00:00Z"))
+        #expect(issue.createdAt != issue.updatedAt)
+        #expect(issue.details == nil)
+    }
+
     @Test func failingPriorityContinuationResetsCursorForNextRefresh() async throws {
         let client = GitHubWorkClient { request in
             let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]

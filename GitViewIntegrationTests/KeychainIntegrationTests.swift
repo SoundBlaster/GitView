@@ -8,6 +8,24 @@ import WorkCache
 import XCTest
 @testable import GitView
 
+extension ProjectRefreshPersistenceTests {
+    func testActivityProjectionUsesOnlySupportedEventsAndRetainsIdentity() throws {
+        let json = #"[{"id":"P1","number":7,"title":"Example","url":"https://github.com/test/one/pull/7","state":"MERGED","updatedAt":120,"closedAt":110,"mergedAt":110,"isDraft":false,"kind":"pullRequest"},{"id":"I1","number":9,"title":"Open item","url":"https://github.com/test/one/issues/9","state":"OPEN","updatedAt":120,"isDraft":false,"kind":"issue"},{"id":"I2","number":10,"title":"Closed item","url":"https://github.com/test/one/issues/10","state":"CLOSED","updatedAt":120,"closedAt":115,"isDraft":false,"kind":"issue"}]"#
+        let items = try JSONDecoder().decode([GitHubWorkItem].self, from: Data(json.utf8))
+        let archive = ProjectWorkArchive().applying([
+            .init(id: 1, name: "test/one", outcome: .received(items + [items[0]], complete: true))
+        ], at: Date(timeIntervalSinceReferenceDate: 200))
+        let events = CalendarActivityProjection.events(in: archive, matching: { _ in true }, now: Date(timeIntervalSinceReferenceDate: 200))
+        XCTAssertEqual(events.map(\.workID), ["P1", "I2"])
+        XCTAssertEqual(events.map(\.action), ["Merged", "Closed"])
+        XCTAssertEqual(events.map(\.repository), ["test/one", "test/one"])
+        let filtered = CalendarActivityProjection.events(in: archive, matching: { $0.kind == .issue }, now: Date(timeIntervalSinceReferenceDate: 200))
+        XCTAssertEqual(filtered.map(\.workID), ["I2"])
+        let earlier = CalendarActivityProjection.events(in: archive, matching: { _ in true }, now: Date(timeIntervalSinceReferenceDate: 112))
+        XCTAssertEqual(earlier.map(\.workID), ["P1"])
+    }
+}
+
 private actor BackgroundTokenRefreshCounter {
     private(set) var count = 0
     func record() { count += 1 }

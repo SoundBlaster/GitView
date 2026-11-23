@@ -3,6 +3,24 @@ import Testing
 @testable import GitHubAPI
 
 struct DiscoveryAggregateTests {
+    @Test func identifiesSuspendedInstallationAndRetainsActiveRepositoryGrants() async throws {
+        let client = GitHubDiscoveryClient { request in
+            let json = switch request.url!.path {
+            case "/user/installations":
+                #"{"total_count":2,"installations":[{"id":1,"suspended_at":"2026-11-17T19:00:00Z"},{"id":2,"suspended_at":null}]}"#
+            case "/user/installations/2/repositories":
+                #"{"total_count":1,"repositories":[{"id":3,"full_name":"a/r","private":true}]}"#
+            default:
+                throw DiscoveryError.invalidRequest
+            }
+            return (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
+        let result = try await GitHubDiscovery(client: client).load(token: "token")
+        #expect(result.isComplete)
+        #expect(result.suspendedInstallationIDs == [1])
+        #expect(result.installationIDsByRepositoryID == [3: 2])
+    }
+
     @Test func rateLimitPreservesEarlierResultsAndDeadline() async throws {
         let deadline = Date(timeIntervalSince1970: 2_000)
         let client = GitHubDiscoveryClient { request in
@@ -42,6 +60,7 @@ struct DiscoveryAggregateTests {
         #expect(result.repositories.map(\.id) == [3])
         #expect(result.failures == [.repositoryPage(installationID: 2, page: 1)])
         #expect(result.httpStatuses == [403])
+        #expect(result.suspendedInstallationIDs.isEmpty)
         #expect(!result.isComplete)
     }
 

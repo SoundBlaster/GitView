@@ -1,14 +1,85 @@
 import XCTest
 
 @MainActor final class ProjectCompositionUITests: XCTestCase {
+    func testProjectActivityShowsSavedEventsAndOpensTheirWork() throws {
+        let app = XCUIApplication()
+        app.launchArguments.append("--gitgrid-ui-test-project")
+        app.launch()
+        let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project.")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 15))
+        project.tap()
+        let activity = app.buttons["project.activity"]
+        XCTAssertTrue(activity.waitForExistence(timeout: 10))
+        activity.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "History incomplete")).firstMatch.waitForExistence(timeout: 5))
+        let calendarCapture = XCTAttachment(screenshot: app.screenshot())
+        calendarCapture.name = "Project activity calendar"
+        calendarCapture.lifetime = .keepAlways
+        add(calendarCapture)
+        app.buttons["Events"].tap()
+        let event = app.buttons["activity.event.P1:Merged"]
+        XCTAssertTrue(event.waitForExistence(timeout: 5))
+        event.tap()
+        XCTAssertTrue(app.staticTexts["Merged fixture"].waitForExistence(timeout: 10))
+    }
+
+    func testPinchingOutFromProjectGridOpensActivity() throws {
+        let app = XCUIApplication()
+        app.launchArguments.append("--gitgrid-ui-test-dense")
+        app.launch()
+        let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project.")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 15))
+        project.tap()
+        let grid = app.collectionViews.firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 10))
+        grid.pinch(withScale: 0.6, velocity: -1)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "History incomplete")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testActivityCalendarPinchAndHold() throws {
+        let app = XCUIApplication()
+        app.launchArguments.append("--gitgrid-ui-test-dense")
+        app.launch()
+        let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project.")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 15))
+        project.tap()
+        app.buttons["project.activity"].tap()
+        let surface = app.otherElements["activity.surface"]
+        XCTAssertTrue(surface.waitForExistence(timeout: 10))
+        let slider = app.sliders["Activity zoom"]
+        let previous = slider.value as? String
+        surface.pinch(withScale: 2, velocity: 1)
+        XCTAssertNotEqual(slider.value as? String, previous)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Calendar expanded during activity review"
+        capture.lifetime = .keepAlways
+        add(capture)
+        var pressedY = 0.5
+        for y in [0.35, 0.45, 0.55, 0.65] {
+            surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).press(forDuration: 0.6)
+            if app.buttons["Close details"].exists {
+                pressedY = y
+                break
+            }
+        }
+        XCTAssertTrue(app.buttons["Close details"].waitForExistence(timeout: 5))
+        let before = app.staticTexts["activity.selection.date"].label
+        app.buttons["Close details"].tap()
+        let start = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: pressedY))
+        let end = start.withOffset(CGVector(dx: 80, dy: 0))
+        start.press(forDuration: 0.6, thenDragTo: end)
+        XCTAssertTrue(app.buttons["Close details"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(app.staticTexts["activity.selection.date"].label, before)
+    }
     func testFirstLaunchWithoutSessionStaysOnConnectionScreen() throws {
         let app = XCUIApplication()
         app.launchArguments += ["--gitgrid-ui-test-session-restore", "--gitgrid-ui-test-session-empty"]
         app.launchEnvironment["GITGRID_UI_FIXTURE_ID"] = UUID().uuidString
         app.launch()
         XCTAssertTrue(app.buttons["Connect GitHub"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Connect GitHub to see your work across projects."].exists)
-        XCTAssertFalse(app.navigationBars["Projects"].exists)
+        XCTAssertTrue(app.staticTexts["Connect GitHub to see your repository activity."].exists)
+        XCTAssertFalse(app.buttons["View demo"].exists)
+        XCTAssertFalse(app.navigationBars["Activity"].exists)
     }
 
     func testSessionDoesNotNavigateWhenProjectStoreCannotOpen() throws {
@@ -17,32 +88,93 @@ import XCTest
         app.launchEnvironment["GITGRID_UI_FIXTURE_ID"] = UUID().uuidString
         app.launch()
         XCTAssertTrue(app.staticTexts["Could not open saved projects."].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.navigationBars["Projects"].exists)
+        XCTAssertFalse(app.navigationBars["Activity"].exists)
     }
-    func testSavedSessionOpensProjectsAfterRelaunchWithoutTrappingBackNavigation() throws {
+    func testSavedSessionOpensCalendarWithoutProjectsAndRetainsRepositoryFilter() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--gitgrid-ui-test-session-restore", "--gitgrid-ui-test-activity-no-projects"]
+        app.launchEnvironment["GITGRID_UI_FIXTURE_ID"] = UUID().uuidString
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["activity.surface"].exists)
+        XCTAssertFalse(app.buttons["activity.scale"].exists)
+        XCTAssertFalse(app.collectionViews.firstMatch.exists)
+        app.buttons["Events"].tap()
+        let yesterday = app.buttons["activity.event.activity-issue-102:Opened"]
+        let today = app.buttons["activity.event.activity-issue-101:Opened"]
+        XCTAssertTrue(today.waitForExistence(timeout: 15))
+        XCTAssertTrue(yesterday.exists)
+        app.buttons["Done"].tap()
+        app.buttons["activity.filters"].tap()
+        let repository = app.buttons["activity.source.repository:102"]
+        XCTAssertTrue(repository.waitForExistence(timeout: 10))
+        repository.tap()
+        app.buttons["Done"].tap()
+
+        app.buttons["Events"].tap()
+        let event = app.buttons["activity.event.activity-issue-102:Opened"]
+        XCTAssertTrue(event.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["activity.event.activity-issue-101:Opened"].exists)
+        app.buttons["Done"].tap()
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Events"].waitForExistence(timeout: 15))
+        app.buttons["Events"].tap()
+        XCTAssertTrue(event.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["activity.event.activity-issue-101:Opened"].exists)
+    }
+
+    func testActivityProjectIsAnOptionalFilterAndAccountIsReachable() {
         let app = XCUIApplication()
         app.launchArguments.append("--gitgrid-ui-test-session-restore")
         app.launchEnvironment["GITGRID_UI_FIXTURE_ID"] = UUID().uuidString
         app.launch()
-        XCTAssertTrue(app.navigationBars["Projects"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Restored Project,")).firstMatch.waitForExistence(timeout: 10))
-        app.navigationBars["Projects"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["activity.filters"].waitForExistence(timeout: 15))
+        app.buttons["activity.filters"].tap()
+        let project = app.buttons["Restored Project"]
+        XCTAssertTrue(project.waitForExistence(timeout: 5))
+        project.tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Activity"].exists)
+        app.buttons["activity.account"].tap()
         XCTAssertTrue(app.staticTexts["Connected as fixture"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Projects"].exists)
-        app.terminate()
-        app.launch()
-        XCTAssertTrue(app.navigationBars["Projects"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Restored Project,")).firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        app.buttons["Events"].tap()
+        XCTAssertTrue(app.buttons["activity.event.activity-issue-101:Opened"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["activity.event.activity-issue-102:Opened"].exists)
     }
 
-    func testExpiredSavedSessionStillOpensLocalProjects() throws {
+    func testActivityHoldAndSlideKeepsPreviewAboveToday() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--gitgrid-ui-test-session-restore", "--gitgrid-ui-test-activity-no-projects",
+                                "--gitgrid-ui-test-legacy-activity-grid"]
+        app.launchEnvironment["GITGRID_UI_FIXTURE_ID"] = UUID().uuidString
+        app.launch()
+        let issue = app.buttons["work.activity-issue-102"]
+        let pullRequest = app.buttons["work.activity-pr-102"]
+        XCTAssertTrue(issue.waitForExistence(timeout: 15))
+        XCTAssertTrue(pullRequest.exists)
+        let start = issue.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let end = pullRequest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.7, thenDragTo: end)
+        XCTAssertTrue(app.staticTexts["Pull request in fixture/two"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Copy link"].exists)
+        XCTAssertTrue(app.buttons["Open on GitHub"].exists)
+        XCTAssertFalse(app.navigationBars["Issue"].exists)
+        XCTAssertFalse(app.navigationBars["Pull Request"].exists)
+        app.buttons["Close preview"].tap()
+        pullRequest.tap()
+        XCTAssertTrue(app.navigationBars["Pull Request"].waitForExistence(timeout: 5))
+    }
+
+    func testExpiredSavedSessionStillOpensActivity() {
         let app = XCUIApplication()
         app.launchArguments += ["--gitgrid-ui-test-session-restore", "--gitgrid-ui-test-session-expired"]
         app.launchEnvironment["GITGRID_UI_FIXTURE_ID"] = UUID().uuidString
         app.launch()
-        XCTAssertTrue(app.navigationBars["Projects"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Restored Project,")).firstMatch.waitForExistence(timeout: 10))
-        app.navigationBars["Projects"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 15))
+        app.buttons["activity.account"].tap()
         XCTAssertTrue(app.staticTexts["Saved session expired. Reconnect or retry to refresh access."].waitForExistence(timeout: 5))
     }
     func testDenseProjectGridRetainsAttentionNavigation() throws {
@@ -471,7 +603,7 @@ import XCTest
         let app = XCUIApplication()
         app.launchArguments.append("--gitgrid-ui-test-project-grid")
         app.launch()
-        let scroll = app.scrollViews.firstMatch
+        let scroll = app.collectionViews.firstMatch
         let query = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project."))
         XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 10))
         scroll.pinch(withScale: 1.6, velocity: 1)
@@ -497,7 +629,7 @@ import XCTest
         let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project.")).firstMatch
         XCTAssertTrue(project.waitForExistence(timeout: 10))
         project.tap()
-        let scroll = app.scrollViews.firstMatch
+        let scroll = app.collectionViews.firstMatch
         XCTAssertTrue(app.buttons["work.D1"].waitForExistence(timeout: 10))
         scroll.pinch(withScale: 1.6, velocity: 1)
         scroll.pinch(withScale: 1.6, velocity: 1)
@@ -751,21 +883,75 @@ import XCTest
 
     func testDemoGridPinchDoesNotOpenDetails() throws {
         let app = XCUIApplication()
+        app.launchArguments.append("--gitgrid-ui-test-legacy-demo-grid")
         app.launch()
         app.buttons["View demo"].tap()
         let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "demo.work.")).firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10))
         let initialWidth = item.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
+        app.collectionViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
         XCTAssertGreaterThan(item.frame.width, initialWidth)
         XCTAssertFalse(app.navigationBars["Demo details"].exists)
         let expandedWidth = item.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 0.6, velocity: -1)
+        app.collectionViews.firstMatch.pinch(withScale: 0.6, velocity: -1)
         XCTAssertLessThan(item.frame.width, expandedWidth)
         XCTAssertFalse(app.navigationBars["Demo details"].exists)
         item.tap()
         XCTAssertTrue(app.navigationBars["Demo details"].waitForExistence(timeout: 10))
     }
+    func testDemoLongPressPreviewsTheCellAfterZoom() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments.append("--gitgrid-ui-test-legacy-demo-grid")
+        app.launch()
+        app.buttons["View demo"].tap()
+        let grid = app.collectionViews.firstMatch
+        let cells = grid.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "demo.work."))
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10))
+        grid.pinch(withScale: 1.6, velocity: 1)
+        let viewport = grid.frame.insetBy(dx: 0, dy: 52)
+        let cell = try XCTUnwrap(cells.allElementsBoundByIndex.first { $0.isHittable && viewport.contains($0.frame) })
+        let number = cell.identifier.replacingOccurrences(of: "demo.work.", with: "")
+        let origin = cell.frame
+        cell.press(forDuration: 1)
+        let preview = app.staticTexts["Demo pull request #\(number)"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Demo details"].exists)
+        XCTAssertTrue(app.buttons["View demo details"].exists)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Native Peek preview after pinch"
+        capture.lifetime = .keepAlways
+        add(capture)
+        // UIKit anchors the bubble over the source cell. Its hosted label can report
+        // an offscreen accessibility frame during the native menu interaction.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: origin.midX, dy: origin.midY)).tap()
+        XCTAssertTrue(app.navigationBars["Demo details"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["demo.detail.number.\(number)"].exists)
+    }
+
+    func testOneLongDemoPinchPassesMoreThanOneDensityStep() throws {
+        let app = XCUIApplication()
+        app.launchArguments.append("--gitgrid-ui-test-legacy-demo-grid")
+        app.launch()
+        app.buttons["View demo"].tap()
+        let grid = app.collectionViews.firstMatch
+        let work = grid.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "demo.work."))
+        XCTAssertTrue(work.firstMatch.waitForExistence(timeout: 10))
+        let initialWidth = work.firstMatch.frame.width
+        grid.pinch(withScale: 2.4, velocity: 1)
+        let expandedWidth = work.firstMatch.frame.width
+        XCTAssertGreaterThan(expandedWidth, initialWidth * 1.7)
+        XCTAssertFalse(app.navigationBars["Demo details"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Demo cards after crossing multiple density steps"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        grid.pinch(withScale: 0.45, velocity: -1)
+        XCTAssertEqual(work.firstMatch.frame.width, initialWidth, accuracy: 1)
+        XCTAssertFalse(app.navigationBars["Demo details"].exists)
+    }
+
     func testProjectGridPinchDoesNotOpenProject() throws {
         let app = XCUIApplication()
         app.launchArguments.append("--gitgrid-ui-test-project-grid")
@@ -773,11 +959,11 @@ import XCTest
         let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project.")).firstMatch
         XCTAssertTrue(project.waitForExistence(timeout: 10))
         let initialWidth = project.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
+        app.collectionViews.firstMatch.pinch(withScale: 1.8, velocity: 1)
         XCTAssertGreaterThan(project.frame.width, initialWidth)
         XCTAssertFalse(app.buttons["project.settings"].exists)
         let expandedWidth = project.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 0.6, velocity: -1)
+        app.collectionViews.firstMatch.pinch(withScale: 0.6, velocity: -1)
         XCTAssertLessThan(project.frame.width, expandedWidth)
         XCTAssertFalse(app.buttons["project.settings"].exists)
         project.tap()
@@ -796,18 +982,25 @@ import XCTest
         app.buttons["project.filters"].tap()
         app.buttons["Merged"].tap()
         XCTAssertTrue(app.buttons["work.D2"].waitForNonExistence(timeout: 5))
+        let grid = app.collectionViews.firstMatch
+        let work = grid.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "work.D"))
         let initialWidth = first.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
-        XCTAssertGreaterThan(first.frame.width, initialWidth)
+        grid.pinch(withScale: 1.6, velocity: 1)
+        let expandedWidth = work.firstMatch.frame.width
+        XCTAssertGreaterThan(expandedWidth, initialWidth)
         XCTAssertFalse(app.navigationBars["Pull Request"].exists)
         XCTAssertFalse(app.buttons["work.D2"].exists)
-        let expandedWidth = first.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 0.6, velocity: -1)
-        XCTAssertLessThan(first.frame.width, expandedWidth)
+        grid.pinch(withScale: 0.6, velocity: -1)
+        XCTAssertLessThan(work.firstMatch.frame.width, expandedWidth)
         XCTAssertFalse(app.navigationBars["Pull Request"].exists)
         XCTAssertFalse(app.buttons["work.D2"].exists)
-        first.press(forDuration: 1)
-        XCTAssertTrue(app.staticTexts["Synthetic work 1"].waitForExistence(timeout: 5))
+        let viewport = grid.frame
+        let previewItem = try XCTUnwrap(work.allElementsBoundByIndex.first { element in
+            element.isHittable && viewport.insetBy(dx: 0, dy: 48).contains(element.frame)
+        })
+        let number = previewItem.identifier.replacingOccurrences(of: "work.D", with: "")
+        previewItem.press(forDuration: 1)
+        XCTAssertTrue(app.staticTexts["Synthetic work \(number)"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Open on GitHub"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "100 item grid long press preview"

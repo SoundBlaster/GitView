@@ -1,7 +1,9 @@
 import GitHubAPI
 import GitHubAuth
+import InteractiveGrid
 import ProjectStore
 import SwiftUI
+import UIKit
 import WorkCache
 import WorkDomain
 
@@ -14,9 +16,7 @@ struct ProjectsPage: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var columns = 4
     @State private var width: CGFloat = 0
-    @State private var projectPosition = ScrollPosition(idType: UUID.self)
-    @State private var visibleProjectIDs = Set<UUID>()
-    @State private var zoomRevision = 0
+    @State private var showDiscovery = false
     @State private var selectedRoute: ProjectRoute?
     @State private var zoomHint = false
     @State private var overviews: [UUID: ProjectOverview] = [:]
@@ -24,68 +24,32 @@ struct ProjectsPage: View {
     @State private var isRefreshing = false
     @State private var refreshError: String?
     private var effectiveColumns: Int { dynamicTypeSize.isAccessibilitySize ? 1 : columns }
-    private var gridColumns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 6), count: effectiveColumns) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if library.projects.isEmpty {
-                    ContentUnavailableView {
-                        Label("No projects yet", systemImage: "square.grid.2x2")
-                    } description: {
-                        Text("Choose a repository to create a project.")
-                    } actions: {
-                        NavigationLink("Choose Repository") { repositoryDiscovery }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("projects.chooseRepository")
-                    }
-                }
-                if cacheError {
-                    Label("Some saved summaries could not be read.", systemImage: "exclamationmark.triangle")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                if let refreshError {
-                    Label(refreshError, systemImage: "exclamationmark.triangle")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                if isRefreshing { ProgressView("Updating projects").font(.footnote) }
-                if zoomHint { Text("Choose a project to open it.").font(.footnote).foregroundStyle(.secondary) }
-                LazyVGrid(columns: gridColumns, spacing: 6) {
-                    ForEach(library.projects) { project in
-                        Button { selectedRoute = ProjectRoute(project: project, attention: nil) } label: {
-                            ProjectCell(project: project, overview: overviews[project.id], expanded: effectiveColumns <= 2, compact: effectiveColumns >= 6)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("project.\(project.id.uuidString)")
-                        .contextMenu {
-                            Button("Open Project", systemImage: "arrow.up.right.square") { selectedRoute = ProjectRoute(project: project, attention: nil) }
-                            if let overview = overviews[project.id] {
-                                if overview.summary.failedCI.count > 0 {
-                                    Button("Show failed CI", systemImage: "xmark.circle.fill") {
-                                        open(project, signal: .failedCI, metric: overview.summary.failedCI, overview: overview)
-                                    }
-                                }
-                                if overview.summary.affectedByThreads.count > 0 {
-                                    Button("Show unresolved review threads", systemImage: "text.bubble.fill") {
-                                        open(project, signal: .unresolvedThreads, metric: overview.summary.affectedByThreads, overview: overview)
-                                    }
-                                }
-                            }
-                        } preview: {
-                            ProjectCell(project: project, overview: overviews[project.id], expanded: true, compact: false).padding()
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        statusHeader
+                        ForEach(library.projects) { project in
+                            projectButton(project, expanded: true, compact: false)
+                                .contextMenu { accessibleMenu(for: project) } preview: { projectPreview(project) }
                         }
                     }
+                    .padding()
                 }
-                .scrollTargetLayout()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            }.padding()
+                .refreshable { await refreshOverviews(force: true) }
+            } else {
+                InteractiveGridView(items: library.projects, columns: $columns, header: statusHeader,
+                                    openAtMaximum: openAtZoomBoundary, preview: gridPreview) { project, _ in
+                    GeometryReader { geometry in
+                        projectButton(project, expanded: geometry.size.width >= 150, compact: geometry.size.width <= 65)
+                    }
+                    .clipped()
+                } refresh: { await refreshOverviews(force: true) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { width = $0 }
+            }
         }
-        .scrollPosition($projectPosition, anchor: .center)
-        .onScrollTargetVisibilityChange(idType: UUID.self, threshold: 0.5) { visibleProjectIDs = Set($0) }
-        .highPriorityGesture(MagnifyGesture().onEnded { value in
-            if value.magnification > 1.15 { changeZoom(.larger) }
-            else if value.magnification < 0.85 { changeZoom(.smaller) }
-        })
         .navigationTitle("Projects")
         .toolbar {
             NavigationLink { repositoryDiscovery } label: { Label("Add Repository", systemImage: "plus") }
@@ -95,16 +59,103 @@ struct ProjectsPage: View {
                 Button("Smaller", systemImage: "minus.magnifyingglass") { changeZoom(.smaller) }
             }
         }
+        .navigationDestination(isPresented: $showDiscovery) { repositoryDiscovery }
         .navigationDestination(item: $selectedRoute) { route in
             ProjectWorkPage(project: library.projects.first(where: { $0.id == route.project.id }) ?? route.project,
                 sessionManager: sessionManager, library: library, initialAttention: route.attention, workClient: workClient, discovery: discovery)
         }
         .task { loadOverviews(); await refreshOverviews(force: false) }
-        .refreshable { await refreshOverviews(force: true) }
         .onChange(of: scenePhase) {
             if scenePhase == .active { loadOverviews(); Task { await refreshOverviews(force: false) } }
         }
         .onChange(of: library.projects) { loadOverviews() }
+    }
+
+    private var statusHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if library.projects.isEmpty {
+                ContentUnavailableView {
+                    Label("No projects yet", systemImage: "square.grid.2x2")
+                } description: {
+                    Text("Choose a repository to create a project.")
+                } actions: {
+                    Button("Choose Repository") { showDiscovery = true }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("projects.chooseRepository")
+                }
+            }
+            if cacheError {
+                Label("Some saved summaries could not be read.", systemImage: "exclamationmark.triangle")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if let refreshError {
+                Label(refreshError, systemImage: "exclamationmark.triangle")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if isRefreshing { ProgressView("Updating projects").font(.footnote) }
+            if zoomHint { Text("Choose a project to open it.").font(.footnote).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func projectButton(_ project: StoredProject, expanded: Bool, compact: Bool) -> some View {
+        Button { openProject(project) } label: {
+            ProjectCell(project: project, overview: overviews[project.id], expanded: expanded, compact: compact)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("project.\(project.id.uuidString)")
+    }
+
+    private func projectPreview(_ project: StoredProject) -> some View {
+        ProjectCell(project: project, overview: overviews[project.id], expanded: true, compact: false)
+            .frame(width: 250)
+            .padding()
+    }
+
+    private func openProject(_ project: StoredProject) {
+        guard let current = library.projects.first(where: { $0.id == project.id }) else { return }
+        zoomHint = false
+        selectedRoute = ProjectRoute(project: current, attention: nil)
+    }
+
+    private func openAtZoomBoundary(_ project: StoredProject?) {
+        if let project { openProject(project) }
+        else { zoomHint = !library.projects.isEmpty }
+    }
+
+    private func gridPreview(_ project: StoredProject) -> GridCellPreview {
+        var actions = [UIAction(title: String(localized: "Open Project"), image: UIImage(systemName: "arrow.up.right.square")) { _ in
+            openProject(project)
+        }]
+        if let overview = overviews[project.id] {
+            if overview.summary.failedCI.count > 0 {
+                actions.append(UIAction(title: String(localized: "Show failed CI"), image: UIImage(systemName: "xmark.circle.fill")) { _ in
+                    open(project, signal: .failedCI, metric: overview.summary.failedCI, overview: overview)
+                })
+            }
+            if overview.summary.affectedByThreads.count > 0 {
+                actions.append(UIAction(title: String(localized: "Show unresolved review threads"), image: UIImage(systemName: "text.bubble.fill")) { _ in
+                    open(project, signal: .unresolvedThreads, metric: overview.summary.affectedByThreads, overview: overview)
+                })
+            }
+        }
+        return GridCellPreview(content: { projectPreview(project) }, actions: actions, open: { openProject(project) })
+    }
+
+    @ViewBuilder private func accessibleMenu(for project: StoredProject) -> some View {
+        Button("Open Project", systemImage: "arrow.up.right.square") { openProject(project) }
+        if let overview = overviews[project.id] {
+            if overview.summary.failedCI.count > 0 {
+                Button("Show failed CI", systemImage: "xmark.circle.fill") {
+                    open(project, signal: .failedCI, metric: overview.summary.failedCI, overview: overview)
+                }
+            }
+            if overview.summary.affectedByThreads.count > 0 {
+                Button("Show unresolved review threads", systemImage: "text.bubble.fill") {
+                    open(project, signal: .unresolvedThreads, metric: overview.summary.affectedByThreads, overview: overview)
+                }
+            }
+        }
     }
 
     private var repositoryDiscovery: some View {
@@ -114,21 +165,12 @@ struct ProjectsPage: View {
 
     @MainActor private func changeZoom(_ direction: GridZoomDirection) {
         let next = GridDensity.next(current: effectiveColumns, direction: direction, width: Double(width), maxCellWidth: 320)
-        let densityChanged = next != effectiveColumns
-        zoomRevision += 1
-        let revision = zoomRevision
-        let visible = library.projects.filter { visibleProjectIDs.contains($0.id) }
-        let anchor = visible.isEmpty ? projectPosition.viewID(type: UUID.self) : visible[visible.count / 2].id
-        withAnimation(.easeInOut(duration: 0.2), completionCriteria: .logicallyComplete) {
-            columns = next
-        } completion: {
-            if densityChanged, revision == zoomRevision, let anchor, library.projects.contains(where: { $0.id == anchor }) {
-                projectPosition.scrollTo(id: anchor, anchor: .center)
-            }
+        if !dynamicTypeSize.isAccessibilitySize { columns = next }
+        guard direction == .larger, GridDensity.isAtMaximum(columns: next, width: Double(width), maxCellWidth: 320) || dynamicTypeSize.isAccessibilitySize else {
+            zoomHint = false
+            return
         }
-        guard direction == .larger, GridDensity.isAtMaximum(columns: next, width: Double(width), maxCellWidth: 320) else { zoomHint = false; return }
-        if let project = library.projects.first, library.projects.count == 1 { selectedRoute = ProjectRoute(project: project, attention: nil); zoomHint = false }
-        else if !library.projects.isEmpty { zoomHint = true }
+        openAtZoomBoundary(library.projects.count == 1 ? library.projects.first : nil)
     }
 
     @MainActor private func open(_ project: StoredProject, signal: AttentionSignal, metric: ObservedMetric, overview: ProjectOverview) {
@@ -234,6 +276,7 @@ private struct ProjectCell: View {
     let expanded: Bool
     let compact: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.gridSlotContentOpacity) private var contentOpacity
 
     var body: some View {
         Group {
@@ -267,6 +310,7 @@ private struct ProjectCell: View {
                         .minimumScaleFactor(0.6).truncationMode(.middle)
                 }
                 .padding(3)
+                .opacity(contentOpacity)
             }
     }
 
@@ -327,6 +371,7 @@ private struct ProjectCell: View {
             }
         }
         .frame(maxWidth: 320, maxHeight: .infinity, alignment: .topLeading)
+        .opacity(contentOpacity)
         .padding(8)
         .frame(maxWidth: .infinity)
         .aspectRatio(dynamicTypeSize.isAccessibilitySize ? nil : 1, contentMode: .fit)

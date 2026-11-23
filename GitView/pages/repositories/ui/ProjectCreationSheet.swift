@@ -1,9 +1,8 @@
-import GitHubAPI
 import ProjectStore
 import SwiftUI
 
 struct ProjectCreationSheet: View {
-    let repository: GitHubRepository
+    let repository: RepositoryReference
     let library: ProjectLibrary
     let canSave: Bool
     var preferredProjectID: UUID? = nil
@@ -46,9 +45,8 @@ struct ProjectCreationSheet: View {
 
     @MainActor private func save() {
         do {
-            let reference = RepositoryReference(id: repository.id, fullName: repository.fullName, isPrivate: repository.isPrivate, nodeID: repository.nodeID)
-            if let destination { try library.add(repository: reference, to: destination) }
-            else { try library.create(name: name, repository: reference) }
+            if let destination { try library.add(repository: repository, to: destination) }
+            else { try library.create(name: name, repository: repository) }
             dismiss()
         } catch {
             errorMessage = "Could not save the project. Please try again."

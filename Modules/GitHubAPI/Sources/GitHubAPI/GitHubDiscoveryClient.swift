@@ -2,6 +2,23 @@ import Foundation
 
 public struct GitHubInstallation: Decodable, Sendable, Identifiable {
     public let id: Int64
+    public let suspendedAt: Date?
+
+    private enum CodingKeys: String, CodingKey { case id, suspendedAt = "suspended_at" }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int64.self, forKey: .id)
+        guard let timestamp = try container.decodeIfPresent(String.self, forKey: .suspendedAt) else {
+            suspendedAt = nil
+            return
+        }
+        if let date = try? Date.ISO8601FormatStyle().parse(timestamp) {
+            suspendedAt = date
+        } else {
+            suspendedAt = try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(timestamp)
+        }
+    }
 }
 
 public struct GitHubRepository: Decodable, Sendable, Identifiable {

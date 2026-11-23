@@ -7,15 +7,20 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05F6556883C42400E6EE4FD7 /* InteractiveGrid in Frameworks */ = {isa = PBXBuildFile; productRef = 7A77B8C2299DEBA5FD717610 /* InteractiveGrid */; };
 		2275FFE59202DF0D49324C67 /* GitViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C40176654F1E273ABC0A272 /* GitViewApp.swift */; };
 		4FB8D85838BF0EF1C15388EB /* ProjectCompositionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5766C9D43B39207B1375CEB1 /* ProjectCompositionUITests.swift */; };
 		5CDF11806EED5E8F3335981D /* DemoWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32DD4F22341DAC9CCC8436A /* DemoWork.swift */; };
 		605D4830CB0EFEEB18B8F4D4 /* WorkMetricMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = E71EE3975E5BCC77261839A1 /* WorkMetricMapping.swift */; };
+		6976152F071ED6B6653B9135 /* ActivityHeatScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49CAA7655297578933885B41 /* ActivityHeatScaleTests.swift */; };
+		79EE451D546691D8B0E09F4C /* InteractiveGridTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A53265E980FDA454087A5F /* InteractiveGridTransitionTests.swift */; };
 		8D83F038A785FE39D0367FEA /* ConnectionPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 304BC11F781174761613A45B /* ConnectionPage.swift */; };
 		8FA4270CA7C94B99685D5B9E /* GitHubAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 0F22E316020BE5F81DA209C8 /* GitHubAPI */; };
 		96973C0CA07285EC1C979776 /* WorkDomain in Frameworks */ = {isa = PBXBuildFile; productRef = D5344541634F0BA91A64E2BD /* WorkDomain */; };
+		A63B4254D5A8DB8B5BBAAD56 /* InteractiveGrid in Frameworks */ = {isa = PBXBuildFile; productRef = B49E1681608AEB3E55CA8B1B /* InteractiveGrid */; };
 		B03025184D326113D8A4C00B /* RepositoryDiscoveryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27BD7030777CA7D34C4FB547 /* RepositoryDiscoveryPage.swift */; };
 		C08487A0022A2FEE6684DADB /* ProjectStore in Frameworks */ = {isa = PBXBuildFile; productRef = B8C27B759B486E4D7850AF83 /* ProjectStore */; };
+		CAF20620AF9880BBC32895C1 /* ActivityModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A40C296246AE7CF0DC9ADFD /* ActivityModel.swift */; };
 		D4F8E12015D598B26E26FBAD /* GitHubAuth in Frameworks */ = {isa = PBXBuildFile; productRef = DD42FABDC618960D24F2F40F /* GitHubAuth */; };
 		D591B2B1ED3B864F5675AA79 /* GitHubAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 321F717AED1A4E317BF78708 /* GitHubAuth */; };
 		DC8BCCF83DA54B706233BD85 /* ProjectWorkPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6365D9D13DA2AA405D424E85 /* ProjectWorkPage.swift */; };
@@ -45,13 +50,16 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0A40C296246AE7CF0DC9ADFD /* ActivityModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityModel.swift; sourceTree = "<group>"; };
 		0ABD816BF1169A3B18065B76 /* GitHubAPI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = GitHubAPI; path = Modules/GitHubAPI; sourceTree = SOURCE_ROOT; };
 		0BC1A19F0BCEFC99707AAA46 /* KeychainIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainIntegrationTests.swift; sourceTree = "<group>"; };
 		0C3FD75F6FFA595CBB4207E3 /* ProjectLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectLibrary.swift; sourceTree = "<group>"; };
 		0DB786DB071D9D109E78D3C5 /* ProjectStore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ProjectStore; path = Modules/ProjectStore; sourceTree = SOURCE_ROOT; };
 		27BD7030777CA7D34C4FB547 /* RepositoryDiscoveryPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryDiscoveryPage.swift; sourceTree = "<group>"; };
 		304BC11F781174761613A45B /* ConnectionPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionPage.swift; sourceTree = "<group>"; };
+		45A53265E980FDA454087A5F /* InteractiveGridTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractiveGridTransitionTests.swift; sourceTree = "<group>"; };
 		466841B25B357141B98C72D9 /* GitViewIntegrationTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GitViewIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		49CAA7655297578933885B41 /* ActivityHeatScaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityHeatScaleTests.swift; sourceTree = "<group>"; };
 		5766C9D43B39207B1375CEB1 /* ProjectCompositionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCompositionUITests.swift; sourceTree = "<group>"; };
 		5A8C544215128A2A20C2A9C1 /* ProjectCreationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectCreationSheet.swift; sourceTree = "<group>"; };
 		6365D9D13DA2AA405D424E85 /* ProjectWorkPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectWorkPage.swift; sourceTree = "<group>"; };
@@ -66,6 +74,7 @@
 		D05D2525479CFB3D4862FAC4 /* ProjectsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsPage.swift; sourceTree = "<group>"; };
 		E71EE3975E5BCC77261839A1 /* WorkMetricMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkMetricMapping.swift; sourceTree = "<group>"; };
 		EA898349FB0502F063312F60 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
+		ED7877890F89A51F39EEDBBC /* InteractiveGrid */ = {isa = PBXFileReference; lastKnownFileType = folder; name = InteractiveGrid; path = Modules/InteractiveGrid; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -74,6 +83,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D4F8E12015D598B26E26FBAD /* GitHubAuth in Frameworks */,
+				A63B4254D5A8DB8B5BBAAD56 /* InteractiveGrid in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +96,7 @@
 				8FA4270CA7C94B99685D5B9E /* GitHubAPI in Frameworks */,
 				C08487A0022A2FEE6684DADB /* ProjectStore in Frameworks */,
 				FC02819400BF22EDE653D927 /* WorkCache in Frameworks */,
+				05F6556883C42400E6EE4FD7 /* InteractiveGrid in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -95,6 +106,7 @@
 		05116022F5D85D6A31E2482A /* pages */ = {
 			isa = PBXGroup;
 			children = (
+				8E5CBF190972196EB1A55FAD /* activity */,
 				29B797C3D9F2ADBEC0FE20DF /* connection */,
 				FC6570FB4524F90D2F98F66B /* project-work */,
 				05C7565EBE414A81C9DCEE6D /* projects */,
@@ -193,6 +205,7 @@
 				FF40098410902097A34D9262 /* GitView */,
 				DBF45846061F12D63A626E3B /* GitViewIntegrationTests */,
 				A05DA89F13A8BCD6B219D569 /* GitViewUITests */,
+				CD5BA8BA860733539AA73A35 /* InteractiveGridTests */,
 				88A15EB569A8556187672A45 /* Packages */,
 				AC9AABC244A3A4A59FC93D0D /* Products */,
 			);
@@ -203,6 +216,7 @@
 			children = (
 				0ABD816BF1169A3B18065B76 /* GitHubAPI */,
 				A5196C52002684E7081FA2CF /* GitHubAuth */,
+				ED7877890F89A51F39EEDBBC /* InteractiveGrid */,
 				0DB786DB071D9D109E78D3C5 /* ProjectStore */,
 				C81274194CAA96C3B6D7E76C /* WorkCache */,
 				BA6B5D57EE13AEF8E966822B /* WorkDomain */,
@@ -217,6 +231,14 @@
 				10D9D10A036185931A73E4EC /* ui */,
 			);
 			path = today;
+			sourceTree = "<group>";
+		};
+		8E5CBF190972196EB1A55FAD /* activity */ = {
+			isa = PBXGroup;
+			children = (
+				C361442DD911F235751117B9 /* model */,
+			);
+			path = activity;
 			sourceTree = "<group>";
 		};
 		A05DA89F13A8BCD6B219D569 /* GitViewUITests */ = {
@@ -251,6 +273,24 @@
 				D05D2525479CFB3D4862FAC4 /* ProjectsPage.swift */,
 			);
 			path = ui;
+			sourceTree = "<group>";
+		};
+		C361442DD911F235751117B9 /* model */ = {
+			isa = PBXGroup;
+			children = (
+				0A40C296246AE7CF0DC9ADFD /* ActivityModel.swift */,
+			);
+			path = model;
+			sourceTree = "<group>";
+		};
+		CD5BA8BA860733539AA73A35 /* InteractiveGridTests */ = {
+			isa = PBXGroup;
+			children = (
+				49CAA7655297578933885B41 /* ActivityHeatScaleTests.swift */,
+				45A53265E980FDA454087A5F /* InteractiveGridTransitionTests.swift */,
+			);
+			name = InteractiveGridTests;
+			path = Modules/InteractiveGrid/Tests/InteractiveGridTests;
 			sourceTree = "<group>";
 		};
 		DBF45846061F12D63A626E3B /* GitViewIntegrationTests */ = {
@@ -313,6 +353,7 @@
 			name = GitViewIntegrationTests;
 			packageProductDependencies = (
 				DD42FABDC618960D24F2F40F /* GitHubAuth */,
+				B49E1681608AEB3E55CA8B1B /* InteractiveGrid */,
 			);
 			productName = GitViewIntegrationTests;
 			productReference = 466841B25B357141B98C72D9 /* GitViewIntegrationTests.xctest */;
@@ -354,6 +395,7 @@
 				0F22E316020BE5F81DA209C8 /* GitHubAPI */,
 				B8C27B759B486E4D7850AF83 /* ProjectStore */,
 				C50E9F386DE8349E5A2053ED /* WorkCache */,
+				7A77B8C2299DEBA5FD717610 /* InteractiveGrid */,
 			);
 			productName = GitView;
 			productReference = B24FA01FA24C16190D736E92 /* GitView.app */;
@@ -385,6 +427,7 @@
 			packageReferences = (
 				49A62B3C00CA016BD8D3EFEA /* XCLocalSwiftPackageReference "Modules/GitHubAPI" */,
 				97DE7BDA66C857F9AEAE8E7F /* XCLocalSwiftPackageReference "Modules/GitHubAuth" */,
+				908203A7A7F8F49F24877CDF /* XCLocalSwiftPackageReference "Modules/InteractiveGrid" */,
 				91D69E109BA893B5798EF473 /* XCLocalSwiftPackageReference "Modules/ProjectStore" */,
 				A0D607E6B16B4D345173C2E0 /* XCLocalSwiftPackageReference "Modules/WorkCache" */,
 				B211686FB3F40888D0AE070F /* XCLocalSwiftPackageReference "Modules/WorkDomain" */,
@@ -406,6 +449,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CAF20620AF9880BBC32895C1 /* ActivityModel.swift in Sources */,
 				8D83F038A785FE39D0367FEA /* ConnectionPage.swift in Sources */,
 				5CDF11806EED5E8F3335981D /* DemoWork.swift in Sources */,
 				2275FFE59202DF0D49324C67 /* GitViewApp.swift in Sources */,
@@ -423,6 +467,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6976152F071ED6B6653B9135 /* ActivityHeatScaleTests.swift in Sources */,
+				79EE451D546691D8B0E09F4C /* InteractiveGridTransitionTests.swift in Sources */,
 				E4F4DCCC8633BA97F1492B79 /* KeychainIntegrationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -730,6 +776,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Modules/GitHubAPI;
 		};
+		908203A7A7F8F49F24877CDF /* XCLocalSwiftPackageReference "Modules/InteractiveGrid" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Modules/InteractiveGrid;
+		};
 		91D69E109BA893B5798EF473 /* XCLocalSwiftPackageReference "Modules/ProjectStore" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Modules/ProjectStore;
@@ -756,6 +806,14 @@
 		321F717AED1A4E317BF78708 /* GitHubAuth */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GitHubAuth;
+		};
+		7A77B8C2299DEBA5FD717610 /* InteractiveGrid */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = InteractiveGrid;
+		};
+		B49E1681608AEB3E55CA8B1B /* InteractiveGrid */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = InteractiveGrid;
 		};
 		B8C27B759B486E4D7850AF83 /* ProjectStore */ = {
 			isa = XCSwiftPackageProductDependency;

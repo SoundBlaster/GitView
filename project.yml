@@ -14,6 +14,8 @@ packages:
     path: Modules/ProjectStore
   WorkCache:
     path: Modules/WorkCache
+  InteractiveGrid:
+    path: Modules/InteractiveGrid
 targets:
   GitView:
     type: application
@@ -42,6 +44,7 @@ targets:
       - package: GitHubAPI
       - package: ProjectStore
       - package: WorkCache
+      - package: InteractiveGrid
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.gitview
@@ -54,10 +57,11 @@ targets:
   GitViewIntegrationTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [GitViewIntegrationTests]
+    sources: [GitViewIntegrationTests, Modules/InteractiveGrid/Tests/InteractiveGridTests]
     dependencies:
       - target: GitView
       - package: GitHubAuth
+      - package: InteractiveGrid
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.egormerkushev.gitview.integrationtests

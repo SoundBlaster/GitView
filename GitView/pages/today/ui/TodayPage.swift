@@ -1,4 +1,6 @@
+import InteractiveGrid
 import SwiftUI
+import UIKit
 import WorkDomain
 
 struct TodayPage: View {
@@ -8,34 +10,21 @@ struct TodayPage: View {
     @State private var selected: DemoWork.Item?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var effectiveColumns: Int { dynamicTypeSize.isAccessibilitySize ? min(columns, 2) : columns }
-    private var gridColumns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 4), count: effectiveColumns) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Demo data · GitHub is not connected")
-                    .font(.footnote).foregroundStyle(.secondary)
-                LazyVGrid(columns: gridColumns, spacing: 4) {
-                    ForEach(items) { item in
-                        Button { selected = item } label: {
-                            WorkCell(item: item, expanded: effectiveColumns <= 2)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("demo.work.\(item.id)")
-                        .contextMenu {
-                            Button("View demo details") { selected = item }
-                        } preview: {
-                            Text("Demo pull request #\(item.id)").font(.headline).padding()
-                        }
-                    }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            }.padding()
+        InteractiveGridView(items: items, columns: Binding(get: { effectiveColumns }, set: { columns = $0 }),
+            maximumColumns: dynamicTypeSize.isAccessibilitySize ? 2 : 8,
+            header: Text("Demo data · GitHub is not connected").font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading),
+            preview: preview
+        ) { item, _ in
+            Button { selected = item } label: {
+                WorkCell(item: item)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("demo.work.\(item.id)")
         }
-        .highPriorityGesture(MagnifyGesture().onEnded { value in
-            if value.magnification > 1.15 { changeZoom(.larger) }
-            else if value.magnification < 0.85 { changeZoom(.smaller) }
-        })
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { width = $0 }
         .navigationTitle("Today · Demo")
         .toolbar {
             Menu("Zoom", systemImage: "plus.magnifyingglass") {
@@ -47,21 +36,35 @@ struct TodayPage: View {
             NavigationStack {
                 List {
                     LabeledContent("Demo pull request", value: "#\(item.id)")
+                        .accessibilityIdentifier("demo.detail.number.\(item.id)")
                     LabeledContent("State", value: item.completed ? "Merged" : "Open")
                 }.navigationTitle("Demo details")
             }
         }
     }
 
+    private func preview(_ item: DemoWork.Item) -> GridCellPreview {
+        GridCellPreview(content: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Demo pull request #\(item.id)").font(.headline)
+                Label(item.completed ? "Merged" : "Open", systemImage: item.completed ? "checkmark" : "arrow.trianglehead.pull")
+                    .foregroundStyle(.secondary)
+            }
+            .padding()
+        }, actions: [UIAction(title: "View demo details", image: UIImage(systemName: "doc.text")) { _ in selected = item }],
+           open: { selected = item })
+    }
+
     private func changeZoom(_ direction: GridZoomDirection) {
         let next = GridDensity.next(current: effectiveColumns, direction: direction, width: Double(width), maxCellWidth: 320)
-        withAnimation(.easeInOut(duration: 0.2)) { columns = next }
+        columns = next
     }
 }
 
 private struct WorkCell: View {
     let item: DemoWork.Item
-    let expanded: Bool
+    @ScaledMetric(relativeTo: .caption) private var detailWidth: CGFloat = 115
+    @Environment(\.gridSlotContentOpacity) private var contentOpacity
 
     var body: some View {
         RoundedRectangle(cornerRadius: 6)
@@ -69,10 +72,29 @@ private struct WorkCell: View {
             .aspectRatio(1, contentMode: .fit)
             .frame(maxWidth: 320)
             .overlay {
-                VStack {
-                    Image(systemName: item.completed ? "checkmark" : "arrow.trianglehead.pull")
-                    if expanded { Text("#\(item.id) · \(item.completed ? "Merged" : "Open")").font(.caption) }
-                }.foregroundStyle(item.completed ? .green : .blue)
+                GeometryReader { geometry in
+                    let threshold = min(220, detailWidth)
+                    let reveal = min(1, max(0, (geometry.size.width - threshold * 0.75) / (threshold * 0.5)))
+                    VStack {
+                        Image(systemName: item.completed ? "checkmark" : "arrow.trianglehead.pull")
+                        HStack(spacing: 3) {
+                            Text("#\(String(item.id))")
+                                .font(.caption2.monospacedDigit())
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                                .layoutPriority(1)
+                            if reveal > 0 {
+                                Text(item.completed ? "Merged" : "Open")
+                                    .font(.caption2).lineLimit(1).minimumScaleFactor(0.75)
+                                    .opacity(reveal)
+                            }
+                        }
+                        .padding(.horizontal, 3)
+                    }
+                    .foregroundStyle(item.completed ? .green : .blue)
+                    .opacity(contentOpacity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .clipped()
             }
             .accessibilityLabel("Demo pull request \(item.id), \(item.completed ? "merged" : "open")")
     }

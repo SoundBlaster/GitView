@@ -23,6 +23,7 @@ public struct GitHubWorkItem: Codable, Identifiable, Sendable {
     public let title: String
     public let url: URL
     public let state: String
+    public let createdAt: Date?
     public let updatedAt: Date
     public let closedAt: Date?
     public let closureReason: String?
@@ -41,7 +42,7 @@ public struct GitHubWorkItem: Codable, Identifiable, Sendable {
     public func withReviewThreads(_ threads: GitHubReviewThreads, forHead head: String, observedAt: Date) -> GitHubWorkItem? {
         guard kind == .pullRequest, headRevision == head,
               reviewThreadObservedAt.map({ $0 <= observedAt }) ?? true else { return nil }
-        return GitHubWorkItem(id: id, number: number, title: title, url: url, state: state, updatedAt: updatedAt,
+        return GitHubWorkItem(id: id, number: number, title: title, url: url, state: state, createdAt: createdAt, updatedAt: updatedAt,
             closedAt: closedAt, closureReason: closureReason, mergedAt: mergedAt, isDraft: isDraft, kind: kind, headRevision: headRevision,
             checkStatus: checkStatus, reviewDecision: reviewDecision, checkCounts: checkCounts,
             reviewThreads: threads, reviewRequestCount: reviewRequestCount, reviewThreadObservedAt: observedAt, details: details)
@@ -50,7 +51,7 @@ public struct GitHubWorkItem: Codable, Identifiable, Sendable {
     public func withDetails(_ details: GitHubWorkDetails, forHead head: String?) -> GitHubWorkItem? {
         guard kind != .pullRequest || (head != nil && headRevision == head),
               self.details.map({ $0.observedAt <= details.observedAt }) ?? true else { return nil }
-        return GitHubWorkItem(id: id, number: number, title: title, url: url, state: state, updatedAt: updatedAt,
+        return GitHubWorkItem(id: id, number: number, title: title, url: url, state: state, createdAt: createdAt, updatedAt: updatedAt,
             closedAt: closedAt, closureReason: closureReason, mergedAt: mergedAt, isDraft: isDraft, kind: kind, headRevision: headRevision,
             checkStatus: checkStatus, reviewDecision: reviewDecision, checkCounts: checkCounts,
             reviewThreads: reviewThreads, reviewRequestCount: reviewRequestCount, reviewThreadObservedAt: reviewThreadObservedAt, details: details)
@@ -191,12 +192,12 @@ public struct GitHubWorkClient: Sendable {
           \(selector) {
             id fullDatabaseId nameWithOwner isPrivate
             issues(first:100, after:$issueAfter, states:\(issueStates), orderBy:{field:UPDATED_AT,direction:DESC}) @include(if:$loadIssues) {
-              nodes { id number title url state updatedAt closedAt stateReason }
+              nodes { id number title url state createdAt updatedAt closedAt stateReason }
               pageInfo { hasNextPage endCursor }
             }
             pullRequests(first:100, after:$pullAfter, states:\(pullStates), orderBy:{field:UPDATED_AT,direction:DESC}) @include(if:$loadPulls) {
               nodes {
-                id number title url state updatedAt closedAt mergedAt isDraft headRefOid reviewDecision
+                id number title url state createdAt updatedAt closedAt mergedAt isDraft headRefOid reviewDecision
                 statusCheckRollup { state contexts(first:1) { totalCount checkRunCountsByState { state count } statusContextCountsByState { state count } } }
                 reviewRequests(first:1) { totalCount }
                 reviewThreads(first:20) { totalCount nodes { isResolved } pageInfo { hasNextPage } }
@@ -248,11 +249,11 @@ public struct GitHubWorkClient: Sendable {
     private struct PageInfo: Decodable { let hasNextPage: Bool; let endCursor: String? }
     private struct Node: Decodable {
         let id: String; let number: Int; let title: String; let url: URL; let state: String
-        let updatedAt: Date; let closedAt: Date?; let stateReason: String?; let mergedAt: Date?; let isDraft: Bool?
+        let createdAt: Date?; let updatedAt: Date; let closedAt: Date?; let stateReason: String?; let mergedAt: Date?; let isDraft: Bool?
         let headRefOid: String?; let reviewDecision: String?; let statusCheckRollup: CheckRollup?
         let reviewThreads: ThreadConnection?; let reviewRequests: CountConnection?
         func item(kind: GitHubWorkKind) -> GitHubWorkItem {
-            GitHubWorkItem(id: id, number: number, title: title, url: url, state: state, updatedAt: updatedAt, closedAt: closedAt, closureReason: stateReason, mergedAt: mergedAt, isDraft: isDraft ?? false, kind: kind, headRevision: headRefOid, checkStatus: statusCheckRollup?.state, reviewDecision: reviewDecision, checkCounts: statusCheckRollup?.contexts?.counts, reviewThreads: reviewThreads?.summary, reviewRequestCount: reviewRequests?.totalCount, reviewThreadObservedAt: reviewThreads == nil ? nil : .now, details: nil)
+            GitHubWorkItem(id: id, number: number, title: title, url: url, state: state, createdAt: createdAt, updatedAt: updatedAt, closedAt: closedAt, closureReason: stateReason, mergedAt: mergedAt, isDraft: isDraft ?? false, kind: kind, headRevision: headRefOid, checkStatus: statusCheckRollup?.state, reviewDecision: reviewDecision, checkCounts: statusCheckRollup?.contexts?.counts, reviewThreads: reviewThreads?.summary, reviewRequestCount: reviewRequests?.totalCount, reviewThreadObservedAt: reviewThreads == nil ? nil : .now, details: nil)
         }
     }
     private struct CheckRollup: Decodable { let state: String; let contexts: CheckContexts? }

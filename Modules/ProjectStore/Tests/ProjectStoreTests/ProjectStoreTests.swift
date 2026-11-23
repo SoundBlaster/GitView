@@ -3,6 +3,32 @@ import Testing
 @testable import ProjectStore
 
 @MainActor struct ProjectStoreTests {
+    @Test func suspensionRetainsRepositoryAndRestorationKeepsManualPause() throws {
+        let store = try ProjectStore(inMemory: true)
+        let repo = RepositoryReference(id: 11, fullName: "owner/repo", isPrivate: true,
+                                       syncPaused: true, installationAccess: .init(installationID: 7))
+        let publicRepo = RepositoryReference(id: 12, fullName: "owner/public", isPrivate: false,
+                                             installationAccess: .init(installationID: 7))
+        let project = try store.create(accountID: 1, name: "A", repositories: [repo, publicRepo])
+        let other = try store.create(accountID: 2, name: "B", repositories: [repo])
+        try store.reconcile(accountID: 1, observed: [], suspendedInstallationIDs: [7])
+        let suspended = try #require(try store.projects(accountID: 1).first?.repositories.first)
+        #expect(suspended.installationAccess?.isSuspended == true)
+        #expect(!suspended.canSynchronize)
+        #expect(suspended.id == repo.id)
+        #expect(try store.projects(accountID: 1).first?.id == project.id)
+        #expect(try store.projects(accountID: 1).first?.repositories.last == publicRepo)
+        #expect(try store.projects(accountID: 2) == [other])
+
+        try store.reconcile(accountID: 1, observed: [.init(id: 11, fullName: "late/result", isPrivate: true)])
+        #expect(try store.projects(accountID: 1).first?.repositories.first == suspended)
+        try store.reconcile(accountID: 1, observed: [repo], suspendedInstallationIDs: [7])
+        let restored = try #require(try store.projects(accountID: 1).first?.repositories.first)
+        #expect(restored.installationAccess?.isSuspended == false)
+        #expect(restored.syncPaused)
+        #expect(restored.installationAccess?.revision != repo.installationAccess?.revision)
+    }
+
     @Test func pauseIsProjectScopedAndSurvivesMetadataReconciliation() throws {
         let store = try ProjectStore(inMemory: true)
         let repo = RepositoryReference(id: 11, fullName: "owner/old", isPrivate: true)

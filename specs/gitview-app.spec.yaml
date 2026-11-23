@@ -8,16 +8,17 @@ metadata:
   authors:
     - name: GitView
 intent:
-  summary: Compose the GitGrid iOS project overview, source access and locally retained work.
+  summary: Compose the GitGrid Activity workspace, source access and locally retained work.
 scope:
   boundedContext: GitView
   includes:
     - SwiftUI app composition and demo grid.
-    - Present Projects and their saved work, refresh outcomes and observation limitations.
-    - Restore the active account's Project overview at launch without waiting for a network refresh; keep the account screen reachable and do not navigate on a missing session or unreadable project store.
+    - Present the active account’s Activity across discovered repositories with optional Project and Repository filters.
+    - Present Today and the Activity calendar in one workspace with persistent source, kind and lifecycle filters.
+    - Restore the active account’s Activity at launch using local observations while refreshing; keep account and Project management reachable as overlays.
     - Compose source discovery, Keychain-backed sessions, project storage and cached work through their modules.
     - Share one in-process session manager between foreground and background consumers to coordinate token rotation.
-    - Prepare a usable session for the active account only when a Project has an unpaused Repository; abort fetching and saving if preparation fails, is cancelled or the account changes.
+    - Use the active account’s session for bounded discovery and observation. Keep account-scoped Activity and legacy Project observations isolated from other accounts.
     - Record the latest background invocation and whether its saved batch was complete, partial or failed, without account identifiers or work contents; a saved batch alone does not imply successful source access.
   excludes:
     - Implement the authentication, network and storage adapters owned by the respective modules.
@@ -29,7 +30,7 @@ provides:
       summary: Display an explicitly labeled Today grid with demo work.
     - id: gitview.ios.project_overview
       role: primary
-      summary: Present Projects and their retained GitHub work and refresh limitations.
+      summary: Present Activity and narrow it by an optional saved Project or GitHub Repository.
     - id: gitview.ios.session_orchestration
       role: secondary
       summary: Coordinate source sessions across foreground and background consumers.

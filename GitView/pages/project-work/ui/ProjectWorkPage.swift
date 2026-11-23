@@ -1,5 +1,6 @@
 import GitHubAPI
 import GitHubAuth
+import InteractiveGrid
 import Charts
 import ProjectStore
 import SwiftUI
@@ -8,7 +9,8 @@ import WorkDomain
 import WorkCache
 
 struct ProjectWorkPage: View {
-    let project: StoredProject
+    let project: StoredProject?
+    let activity: ActivityModel?
     let sessionManager: GitHubSessionManager
     let library: ProjectLibrary
     let workClient: GitHubWorkClient
@@ -23,9 +25,8 @@ struct ProjectWorkPage: View {
     @State private var archive: ProjectWorkArchive?
     @State private var columns = 8
     @State private var gridWidth: CGFloat = 0
-    @State private var workPosition = ScrollPosition(idType: String.self)
-    @State private var visibleWorkIDs = Set<String>()
-    @State private var zoomRevision = 0
+    @State private var sourceToShare: WorkShareTarget?
+    @Environment(\.openURL) private var openURL
     @State private var selectedItem: GitHubWorkItem?
     @State private var accessiblePreview: GitHubWorkItem?
     @State private var previewToOpen: GitHubWorkItem?
@@ -33,6 +34,12 @@ struct ProjectWorkPage: View {
     @AccessibilityFocusState private var focusedWorkID: String?
     @State private var showProjectSettings = false
     @State private var showMetrics = false
+    @State private var showActivity = false
+    @State private var showActivityFilters = false
+    @State private var showSourceStatus = false
+    @State private var inspectWork: WorkInspection?
+    @AppStorage private var activitySource: String
+    @State private var pendingActivityItem: GitHubWorkItem?
     @State private var pendingAttention: ProjectAttentionOrigin?
     @State private var zoomHint = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -46,6 +53,8 @@ struct ProjectWorkPage: View {
     init(project: StoredProject, sessionManager: GitHubSessionManager, library: ProjectLibrary, initialAttention: ProjectAttentionOrigin? = nil,
          workClient: GitHubWorkClient = GitHubWorkClient(), discovery: GitHubDiscovery = GitHubDiscovery()) {
         self.project = project
+        activity = nil
+        _activitySource = AppStorage(wrappedValue: "all", "unused.project.activity.source")
         self.sessionManager = sessionManager
         self.library = library
         self.workClient = workClient
@@ -60,39 +69,184 @@ struct ProjectWorkPage: View {
         _showPullRequests = AppStorage(wrappedValue: true, prefix + "pullRequests")
     }
 
-    private var visibleItems: [GitHubWorkItem] {
+    init(activity: ActivityModel, sessionManager: GitHubSessionManager,
+         workClient: GitHubWorkClient, discovery: GitHubDiscovery) {
+        project = nil
+        self.activity = activity
+        library = activity.library
+        self.sessionManager = sessionManager
+        self.workClient = workClient
+        self.discovery = discovery
+        let prefix = "activity.\(library.accountID).filters."
+        _activitySource = AppStorage(wrappedValue: "all", prefix + "source")
+        _showOpen = AppStorage(wrappedValue: true, prefix + "open")
+        _showMerged = AppStorage(wrappedValue: true, prefix + "merged")
+        _showClosed = AppStorage(wrappedValue: true, prefix + "closed")
+        _showIssues = AppStorage(wrappedValue: true, prefix + "issues")
+        _showPullRequests = AppStorage(wrappedValue: true, prefix + "pullRequests")
+    }
+
+    private var source: ActivitySource { ActivitySource(saved: activitySource) }
+    private var sourceProject: StoredProject? {
+        if let project { return project }
+        if case let .project(id) = source { return library.projects.first { $0.id == id } }
+        return nil
+    }
+    private var sourceIDs: Set<Int64>? { source.repositoryIDs(in: library.projects) }
+    private var currentArchive: ProjectWorkArchive? { activity?.archive ?? archive }
+    private var calendarArchive: ProjectWorkArchive? {
+        guard let sourceIDs, activity != nil else { return currentArchive }
+        var scoped = currentArchive?.restricting(to: sourceIDs)
+        if scoped?.hasRefreshProblems == false, scopeObservedAt != nil {
+            scoped?.completeScopeIDs = sourceIDs.sorted()
+        }
+        return scoped
+    }
+    private var scopeWarning: String? { activity?.warning ?? warning }
+    private var scopeObservedAt: Date? {
+        guard let activity else { return observedAt }
+        let observed = activity.archive.repositories.filter { sourceIDs?.contains($0.id) != false }
+        guard !observed.isEmpty else { return nil }
+        let expected = sourceIDs ?? Set(activity.repositories.keys).subtracting(activity.forgotten)
+        guard Set(observed.map(\.id)) == expected, observed.allSatisfy(\.complete),
+              sourceIDs != nil || activity.discoveryComplete else { return nil }
+        return observed.compactMap(\.observedAt).min()
+    }
+
+    private func matchesWorkFilters(_ item: GitHubWorkItem) -> Bool {
         let rule = WorkVisibilitySpecification(filters: WorkFilters(showOpen: showOpen, showMerged: showMerged, showClosed: showClosed, showIssues: showIssues, showPullRequests: showPullRequests))
+        let kind: WorkKind = item.kind == .issue ? .issue : .pullRequest
+        let state: WorkState = switch item.state {
+        case "OPEN": .open
+        case "MERGED": .merged
+        case "CLOSED": .closed
+        default: .unknown
+        }
+        return rule.isSatisfiedBy(WorkVisibilityContext(kind: kind, state: state))
+    }
+    private var visibleItems: [GitHubWorkItem] {
+        guard activity != nil, let sourceIDs else { return items.filter(matchesWorkFilters) }
+        let owners = currentArchive?.repositoryObservationsByWorkID ?? [:]
         return items.filter { item in
-            let kind: WorkKind = item.kind == .issue ? .issue : .pullRequest
-            let state: WorkState = switch item.state {
-            case "OPEN": .open
-            case "MERGED": .merged
-            case "CLOSED": .closed
-            default: .unknown
-            }
-            return rule.isSatisfiedBy(WorkVisibilityContext(kind: kind, state: state))
+            owners[item.id].map { sourceIDs.contains($0.id) } == true && matchesWorkFilters(item)
         }
     }
     private var effectiveColumns: Int { dynamicTypeSize.isAccessibilitySize ? min(columns, 2) : columns }
-    private var gridColumns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 4), count: effectiveColumns) }
-    private var repositoryNames: [String: String] { archive?.repositoryNamesByWorkID ?? [:] }
+    private var repositoryNames: [String: String] { currentArchive?.repositoryNamesByWorkID ?? [:] }
+    private var activityEvents: [CalendarActivityEvent] {
+        CalendarActivityProjection.events(in: calendarArchive, matching: matchesWorkFilters)
+    }
+}
+
+enum CalendarActivityProjection {
+    static func events(in archive: ProjectWorkArchive?, matching: (GitHubWorkItem) -> Bool,
+                       now: Date = .now) -> [CalendarActivityEvent] {
+        guard let archive else { return [] }
+        let owners = archive.repositoryObservationsByWorkID
+        var seen = Set<String>()
+        var events: [CalendarActivityEvent] = []
+        for item in archive.items where matching(item) {
+            guard let repository = owners[item.id], seen.insert(item.id).inserted else { continue }
+            let kind: CalendarActivityEvent.Kind = item.kind == .pullRequest ? .pullRequest : .issue
+            let reference = item.kind == .pullRequest ? "PR #\(item.number)" : "Issue #\(item.number)"
+            func record(_ action: String, date: Date?) {
+                guard let date, date <= now else { return }
+                events.append(CalendarActivityEvent(id: "\(item.id):\(action)", workID: item.id, kind: kind,
+                    date: date, reference: reference, title: item.title, repository: repository.name,
+                    author: item.details?.author, action: action))
+            }
+            record("Opened", date: item.createdAt ?? item.details?.createdAt)
+            if let merged = item.mergedAt {
+                record("Merged", date: merged)
+            } else if item.state == "CLOSED" {
+                record("Closed", date: item.closedAt)
+            }
+        }
+        return events.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+    }
+}
+
+extension ProjectWorkPage {
+    private var offersLegacyActivityGrid: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--gitgrid-ui-test-legacy-activity-grid")
+        #else
+        false
+        #endif
+    }
+
+    private var presentsActivityCalendar: Bool {
+        activity != nil && (!offersLegacyActivityGrid || showActivity)
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let observedAt {
+        presentations(ZStack {
+            if activity == nil || offersLegacyActivityGrid {
+                todayGrid
+                    .opacity(presentsActivityCalendar ? 0 : 1)
+                    .allowsHitTesting(!presentsActivityCalendar)
+                    .accessibilityHidden(presentsActivityCalendar)
+            }
+            if activity != nil {
+                ActivityCalendarView(events: activityEvents, sourceURL: sourceURL) { id in
+                    selectedItem = currentArchive?.items.first { $0.id == id }
+                }
+                .opacity(presentsActivityCalendar ? 1 : 0)
+                .allowsHitTesting(presentsActivityCalendar)
+                .accessibilityHidden(!presentsActivityCalendar)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let activity {
+                HStack {
+                    Text(activity.name(for: source)).lineLimit(1).font(.subheadline.weight(.medium))
+                    if !showIssues && showPullRequests { Text("Pull requests").font(.caption).foregroundStyle(.secondary) }
+                    else if !showPullRequests && showIssues { Text("Issues").font(.caption).foregroundStyle(.secondary) }
+                    Spacer()
+                    if activity.isLoading && presentsActivityCalendar { ProgressView().controlSize(.small) }
+                    if presentsActivityCalendar {
+                        if let warning = scopeWarning {
+                            Button(warning, systemImage: "exclamationmark.triangle") { showSourceStatus = true }
+                                .labelStyle(.iconOnly)
+                        } else if calendarArchive?.hasRefreshProblems == true {
+                            Button("Repository update status", systemImage: "exclamationmark.triangle") { showSourceStatus = true }
+                                .labelStyle(.iconOnly)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(.bar)
+                .accessibilityIdentifier("activity.selectedSource")
+            }
+        }
+        .navigationTitle(project?.name ?? "Activity")
+        .navigationBarTitleDisplayMode(activity == nil ? .automatic : .inline)
+        .toolbar { workToolbar })
+    }
+
+    private var todayHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+                if let observedAt = scopeObservedAt {
                     Text("Last complete update \(observedAt.formatted(date: .abbreviated, time: .shortened))")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                if let warning {
+                if let warning = scopeWarning {
                     Label(warning, systemImage: "exclamationmark.triangle")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                ForEach(project.repositories.filter(\.syncPaused), id: \.id) { repository in
+                ForEach((project?.repositories ?? []).filter(\.syncPaused), id: \.id) { repository in
                     Label("\(repository.fullName): synchronization paused", systemImage: "pause.circle")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                if let archive {
+                if activity != nil {
+                    let problems = calendarArchive?.repositories.filter { $0.refreshProblem != nil }.count ?? 0
+                    if problems > 0 {
+                        Button("Repository update status (\(problems))", systemImage: "exclamationmark.triangle") {
+                            showSourceStatus = true
+                        }.font(.footnote)
+                    }
+                } else if let archive = calendarArchive {
                     if !archive.legacyItems.isEmpty {
                         Text("Some older saved work could not yet be attributed to a repository.")
                             .font(.footnote).foregroundStyle(.secondary)
@@ -110,66 +264,185 @@ struct ProjectWorkPage: View {
                         }.font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                if isLoading && !hasLoaded { ProgressView("Loading work") }
-                if hasLoaded && items.isEmpty && warning == nil {
-                    if project.repositories.contains(where: \.syncPaused) {
+                if let activity {
+                    activityHeader(activity)
+                } else if isLoading && !hasLoaded { ProgressView("Loading work") }
+                if activity == nil && hasLoaded && items.isEmpty && warning == nil {
+                    if project?.repositories.contains(where: \.syncPaused) == true {
                         ContentUnavailableView("Some saved work is unavailable", systemImage: "pause.circle",
                             description: Text("Synchronization is paused for at least one repository."))
                     } else {
                         ContentUnavailableView("No work in Today", systemImage: "checkmark.circle")
                     }
                 }
-                if hasLoaded && !items.isEmpty && visibleItems.isEmpty {
+                if (activity != nil || hasLoaded) && !items.isEmpty && visibleItems.isEmpty {
                     ContentUnavailableView("No work matches filters", systemImage: "line.3.horizontal.decrease.circle")
                 }
                 if zoomHint {
                     Text("Choose an item to open it.").font(.footnote).foregroundStyle(.secondary)
                 }
-                let sources = repositoryNames
-                let observations = archive?.repositoryObservationsByWorkID ?? [:]
-                LazyVGrid(columns: gridColumns, spacing: 4) {
-                    ForEach(visibleItems) { item in
-                        WorkGridCell(item: item, repositoryName: sources[item.id], showDetails: effectiveColumns <= 2,
-                            source: observations[item.id],
-                            open: { selectedItem = item }, preview: { previewOriginID = item.id; accessiblePreview = item })
-                            .accessibilityFocused($focusedWorkID, equals: item.id)
-                    }
-                }
-                .scrollTargetLayout()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
-            }
-            .padding()
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var todayGrid: some View {
+        let previewHandler: ((GitHubWorkItem) -> GridCellPreview)?
+        let inspectHandler: ((GitHubWorkItem?, CGPoint) -> Void)?
+        let selectHandler: ((GitHubWorkItem) -> Void)?
+        if activity == nil {
+            previewHandler = { item in gridPreview(item) }
+            inspectHandler = nil
+            selectHandler = nil
+        } else {
+            previewHandler = nil
+            inspectHandler = { item, point in inspect(item, at: point) }
+            selectHandler = { item in select(item) }
         }
-        .scrollPosition($workPosition, anchor: .center)
-        .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.5) { visibleWorkIDs = Set($0) }
-        .highPriorityGesture(MagnifyGesture().onEnded { value in
-            if value.magnification > 1.15 { changeZoom(.larger) }
-            else if value.magnification < 0.85 { changeZoom(.smaller) }
-        })
-        .navigationTitle(project.name)
-        .toolbar {
-            Button("Project settings", systemImage: "gearshape") { showProjectSettings = true }
-                .accessibilityIdentifier("project.settings")
-            Button("Metrics", systemImage: "chart.bar") { showMetrics = true }
-                .disabled(archive == nil)
-                .accessibilityIdentifier("project.metrics")
-            Menu("Zoom", systemImage: "plus.magnifyingglass") {
-                Button("Larger", systemImage: "plus.magnifyingglass") { changeZoom(.larger) }
-                Button("Smaller", systemImage: "minus.magnifyingglass") { changeZoom(.smaller) }
+        return InteractiveGridView(items: visibleItems, columns: Binding(get: { effectiveColumns }, set: { columns = $0 }),
+            maximumColumns: dynamicTypeSize.isAccessibilitySize ? 2 : 8, header: todayHeader,
+            openAtMaximum: openItemAtZoomBoundary, openAtMinimum: { setCalendar(true) },
+            preview: previewHandler, inspect: inspectHandler, select: selectHandler
+        ) { item, _ in
+            WorkGridCell(item: item, repositoryName: repositoryNames[item.id],
+                open: { select(item) }, preview: { showAccessiblePreview(item) },
+                usesCollectionSelection: activity != nil)
+                .accessibilityFocused($focusedWorkID, equals: item.id)
+        } refresh: { await refreshWork(force: true) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { gridWidth = $0 }
+        .overlay(alignment: .topLeading) { inspectionOverlay }
+    }
+
+    @ToolbarContentBuilder private var workToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if let activity {
+                if offersLegacyActivityGrid {
+                    Button(showActivity ? "Today" : "Calendar",
+                           systemImage: showActivity ? "square.grid.2x2" : "calendar") { setCalendar(!showActivity) }
+                        .accessibilityIdentifier("activity.scale")
+                }
+                Button("Filters", systemImage: "line.3.horizontal.decrease.circle") {
+                    inspectWork = nil
+                    showActivityFilters = true
+                }
+                .accessibilityIdentifier("activity.filters")
+                Menu("Activity options", systemImage: "ellipsis.circle") {
+                    Button(activity.canContinueLoading ? "Load more repositories" : "Refresh", systemImage: "arrow.clockwise") {
+                        Task { await refreshWork(force: true) }
+                    }
+                    .disabled(activity.isLoading)
+                    if sourceProject != nil {
+                        Button("Project metrics", systemImage: "chart.bar") { showMetrics = true }
+                    }
+                    if offersLegacyActivityGrid { zoomButtons }
+                }
+            } else {
+                Button("Project settings", systemImage: "gearshape") { showProjectSettings = true }
+                    .accessibilityIdentifier("project.settings")
+                Button("Metrics", systemImage: "chart.bar") { showMetrics = true }
+                    .disabled(archive == nil)
+                    .accessibilityIdentifier("project.metrics")
+                Button("Activity calendar", systemImage: "calendar") { setCalendar(true) }
+                    .accessibilityIdentifier("project.activity")
+                Menu("Zoom", systemImage: "plus.magnifyingglass") { zoomButtons }
+                Menu("Filters", systemImage: "line.3.horizontal.decrease.circle") { filterToggles }
+                    .accessibilityIdentifier("project.filters")
             }
-            Menu("Filters", systemImage: "line.3.horizontal.decrease.circle") {
-                Toggle("Open", isOn: $showOpen)
-                Toggle("Merged", isOn: $showMerged)
-                Toggle("Closed", isOn: $showClosed)
-                Divider()
-                Toggle("Issues", isOn: $showIssues)
-                Toggle("Pull requests", isOn: $showPullRequests)
+        }
+    }
+
+    @ViewBuilder private var zoomButtons: some View {
+        if !showActivity {
+            Button("Larger", systemImage: "plus.magnifyingglass") { changeZoom(.larger) }
+            Button("Smaller", systemImage: "minus.magnifyingglass") { changeZoom(.smaller) }
+        }
+    }
+
+    @ViewBuilder private var filterToggles: some View {
+        Toggle("Issues", isOn: $showIssues)
+        Toggle("Pull requests", isOn: $showPullRequests)
+        Divider()
+        Toggle("Open", isOn: $showOpen)
+        Toggle("Merged", isOn: $showMerged)
+        Toggle("Closed", isOn: $showClosed)
+    }
+
+    private func activityHeader(_ activity: ActivityModel) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if activity.isLoading || !activity.hasFinished {
+                ProgressView("Updating Activity").font(.footnote)
             }
-            .accessibilityIdentifier("project.filters")
+            if activity.hasFinished && activity.discoveryComplete && activity.repositories.isEmpty {
+                ContentUnavailableView("No accessible repositories", systemImage: "tray",
+                    description: Text("Manage repository access in Filters."))
+            } else if activity.hasFinished && items.isEmpty {
+                if scopeObservedAt != nil && calendarArchive?.hasRefreshProblems == false && activity.warning == nil {
+                    ContentUnavailableView("No work in Today", systemImage: "checkmark.circle")
+                } else {
+                    Text("No saved work for this selection. Coverage is incomplete.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if activity.canContinueLoading {
+                Button("Load more repositories") { Task { await refreshWork(force: true) } }
+                    .disabled(activity.isLoading)
+            } else if activity.hasFinished && scopeObservedAt == nil && !activity.repositories.isEmpty {
+                Text("Repository coverage is incomplete.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func setCalendar(_ visible: Bool) {
+        inspectWork = nil
+        showActivity = visible
+    }
+
+    private var calendarSheetPresented: Binding<Bool> {
+        Binding(get: { activity == nil && showActivity }, set: { if activity == nil { showActivity = $0 } })
+    }
+
+    private func sourceURL(_ id: String) -> URL? {
+        guard let item = currentArchive?.items.first(where: { $0.id == id }) else { return nil }
+        return GitHubSourceLink.eligible(item.url, repository: repositoryNames[id], kind: item.kind, number: item.number)
+    }
+
+    private func refreshWork(force: Bool) async {
+        if let activity {
+            await activity.refresh(source: source, force: force)
+            updateToday()
+        } else {
+            await load()
+        }
+    }
+
+    private func inspect(_ item: GitHubWorkItem?, at point: CGPoint) {
+        if let item { inspectWork = WorkInspection(id: item.id, point: point) }
+        else { inspectWork = nil }
+    }
+
+    private func select(_ item: GitHubWorkItem) {
+        if inspectWork != nil { inspectWork = nil }
+        else { selectedItem = item }
+    }
+
+    @ViewBuilder private var inspectionOverlay: some View {
+        if let inspectWork, let item = visibleItems.first(where: { $0.id == inspectWork.id }) {
+            GridInspectionLayout(anchor: inspectWork.point, maximumWidth: 320) {
+                WorkInspectionBubble(item: item, repository: repositoryNames[item.id],
+                    observation: currentArchive?.repositoryObservationsByWorkID[item.id], link: sourceURL(item.id),
+                    close: { self.inspectWork = nil },
+                    open: { self.inspectWork = nil; selectedItem = item })
+            }
+        }
+    }
+
+    private func presentations<Content: View>(_ content: Content) -> some View {
+        content
+        .sheet(item: $sourceToShare) { target in
+            WorkShareSheet(url: target.url)
         }
         .sheet(item: $selectedItem) { item in
-            WorkDetailSheet(item: item, repositoryName: repositoryNames[item.id], source: archive?.repositoryObservationsByWorkID[item.id],
-                sessionManager: sessionManager, accountID: project.accountID, onThreads: persistThreads, onDetails: persistDetails)
+            WorkDetailSheet(item: item, repositoryName: repositoryNames[item.id], source: currentArchive?.repositoryObservationsByWorkID[item.id],
+                sessionManager: sessionManager, accountID: library.accountID, onThreads: persistThreads, onDetails: persistDetails,
+                allowsLiveUpdates: activity?.allowsRefresh(for: item.id) ?? true)
         }
         .sheet(item: $accessiblePreview, onDismiss: {
             if let item = previewToOpen {
@@ -183,7 +456,7 @@ struct ProjectWorkPage: View {
             NavigationStack {
                 ScrollView {
                     WorkPreviewContent(item: item, repositoryName: repositoryNames[item.id],
-                        source: archive?.repositoryObservationsByWorkID[item.id]).padding()
+                        source: currentArchive?.repositoryObservationsByWorkID[item.id]).padding()
                     Button("Open in GitGrid", systemImage: "doc.text") { previewToOpen = item; accessiblePreview = nil }
                         .buttonStyle(.borderedProminent)
                     if let url = GitHubSourceLink.eligible(item.url, repository: repositoryNames[item.id], kind: item.kind, number: item.number) {
@@ -198,16 +471,64 @@ struct ProjectWorkPage: View {
             }
         }
         .sheet(isPresented: $showProjectSettings) {
-            ProjectSettingsSheet(project: project, library: library, sessionManager: sessionManager, cache: cache,
-                                 discovery: discovery, workClient: workClient)
+            if let project {
+                ProjectSettingsSheet(project: project, library: library, sessionManager: sessionManager, cache: cache,
+                                     discovery: discovery, workClient: workClient)
+            }
         }
         .sheet(isPresented: $showMetrics) {
-            if let archive {
-                ProjectMetricsSheet(project: project, archive: archive, sessionManager: sessionManager, refreshWarning: warning,
+            if let project = sourceProject, let archive = calendarArchive {
+                ProjectMetricsSheet(project: project, archive: archive, sessionManager: sessionManager, refreshWarning: scopeWarning,
                     onThreads: persistThreads, onDetails: persistDetails, initialAttention: pendingAttention)
             }
         }
+        .sheet(isPresented: calendarSheetPresented, onDismiss: {
+            if let item = pendingActivityItem {
+                pendingActivityItem = nil
+                selectedItem = item
+            }
+        }) {
+            NavigationStack {
+                ActivityCalendarView(events: activityEvents) { workID in
+                    pendingActivityItem = archive?.items.first { $0.id == workID }
+                    showActivity = false
+                }
+                .id(activityEvents)
+                .navigationTitle("Activity")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showActivity = false } } }
+            }
+        }
+        .sheet(isPresented: $showSourceStatus) {
+            NavigationStack {
+                List {
+                    if let warning = scopeWarning { Text(warning) }
+                    ForEach(calendarArchive?.repositories.filter { $0.refreshProblem != nil } ?? [], id: \.id) { repository in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(repository.name).font(.headline)
+                            WorkSourceStatus(source: repository, identifierPrefix: "activity.repository.\(repository.id)")
+                        }
+                    }
+                    Link("Manage GitHub access", destination: URL(string: "https://github.com/settings/installations")!)
+                }
+                .navigationTitle("Repository updates")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSourceStatus = false } } }
+            }
+        }
+        .sheet(isPresented: $showActivityFilters) {
+            if let activity {
+                ActivityFilterSheet(model: activity, selection: $activitySource, filterControls: filterToggles,
+                    sessionManager: sessionManager, discovery: discovery, workClient: workClient,
+                    onWorkChange: { updateToday() })
+            }
+        }
         .task {
+            if let activity {
+                activity.restore()
+                updateToday()
+                await refreshWork(force: false)
+                return
+            }
             restore()
             if pendingAttention != nil && archive == nil {
                 showMetrics = false
@@ -217,18 +538,22 @@ struct ProjectWorkPage: View {
             await load()
         }
         .onChange(of: showMetrics) { if !showMetrics { pendingAttention = nil } }
-        .refreshable { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateToday() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in updateToday() }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in updateToday() }
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }
+            if activity != nil {
+                Task { await refreshWork(force: false) }
+                return
+            }
             restore()
             if ForegroundRefreshSpecification(now: .now, maximumAge: 15 * 60).isSatisfiedBy(observedAt) {
                 Task { await load() }
             }
         }
-        .onChange(of: project.repositories) {
+        .onChange(of: project?.repositories) {
+            guard let project else { return }
             warning = "Project membership changed; updating its overview."
             observedAt = nil
             if let archive {
@@ -239,25 +564,55 @@ struct ProjectWorkPage: View {
             restore()
             if isLoading { refreshPending = true } else { Task { await load() } }
         }
+        .onChange(of: activitySource) {
+            inspectWork = nil
+            if activity?.needsInitialFetch(for: source) == true {
+                Task { await refreshWork(force: true) }
+            }
+        }
         .onChange(of: isLoading) {
             if !isLoading && refreshPending { refreshPending = false; Task { await load() } }
         }
     }
 
+    private func showAccessiblePreview(_ item: GitHubWorkItem) {
+        previewOriginID = item.id
+        accessiblePreview = item
+    }
+
+    private func gridPreview(_ item: GitHubWorkItem) -> GridCellPreview {
+        let repository = repositoryNames[item.id]
+        let source = currentArchive?.repositoryObservationsByWorkID[item.id]
+        var actions = [
+            UIAction(title: String(localized: "Preview"), image: UIImage(systemName: "eye")) { _ in showAccessiblePreview(item) },
+            UIAction(title: String(localized: "Open in GitGrid"), image: UIImage(systemName: "doc.text")) { _ in selectedItem = item }
+        ]
+        if let url = GitHubSourceLink.eligible(item.url, repository: repository, kind: item.kind, number: item.number) {
+            actions.append(UIAction(title: String(localized: "Open on GitHub"), image: UIImage(systemName: "arrow.up.right.square")) { _ in openURL(url) })
+            actions.append(UIAction(title: String(localized: "Copy link"), image: UIImage(systemName: "link")) { _ in UIPasteboard.general.url = url })
+            actions.append(UIAction(title: String(localized: "Share"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
+                sourceToShare = WorkShareTarget(url: url)
+            })
+        } else {
+            actions.append(UIAction(title: String(localized: "Source link unavailable"), attributes: .disabled) { _ in })
+        }
+        return GridCellPreview(content: {
+            WorkPreviewContent(item: item, repositoryName: repository, source: source).padding()
+        }, actions: actions, open: { selectedItem = item })
+    }
+
+    @MainActor private func openItemAtZoomBoundary(_ item: GitHubWorkItem?) {
+        if let item {
+            zoomHint = false
+            selectedItem = item
+        } else {
+            zoomHint = !visibleItems.isEmpty
+        }
+    }
+
     @MainActor private func changeZoom(_ direction: GridZoomDirection) {
         let next = GridDensity.next(current: effectiveColumns, direction: direction, width: Double(gridWidth), maxCellWidth: 320)
-        let densityChanged = next != effectiveColumns
-        zoomRevision += 1
-        let revision = zoomRevision
-        let visible = visibleItems.filter { visibleWorkIDs.contains($0.id) }
-        let anchor = visible.isEmpty ? workPosition.viewID(type: String.self) : visible[visible.count / 2].id
-        withAnimation(.easeInOut(duration: 0.2), completionCriteria: .logicallyComplete) {
-            columns = next
-        } completion: {
-            if densityChanged, revision == zoomRevision, let anchor, visibleItems.contains(where: { $0.id == anchor }) {
-                workPosition.scrollTo(id: anchor, anchor: .center)
-            }
-        }
+        columns = next
         guard direction == .larger, GridDensity.isAtMaximum(columns: next, width: Double(gridWidth), maxCellWidth: 320) else {
             zoomHint = false
             return
@@ -267,11 +622,11 @@ struct ProjectWorkPage: View {
     }
 
     @MainActor private func updateToday() {
-        if let archive { present(archive.items, now: .now) }
+        if let currentArchive { present(currentArchive.items, now: .now) }
     }
 
     @MainActor private func load() async {
-        guard !isLoading else { return }
+        guard let project, !isLoading else { return }
         let requestedRepositories = project.repositories
         let activeRepositories = requestedRepositories.filter { !$0.syncPaused }
         guard !activeRepositories.isEmpty else { hasLoaded = true; warning = nil; return }
@@ -337,6 +692,7 @@ struct ProjectWorkPage: View {
     }
 
     @MainActor private func restore() {
+        guard let project else { return }
         do {
             let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let directory = base.appendingPathComponent("GitGrid", isDirectory: true)
@@ -358,7 +714,12 @@ struct ProjectWorkPage: View {
     }
 
     @MainActor private func persistThreads(_ item: GitHubWorkItem, _ threads: GitHubReviewThreads, _ observedAt: Date) -> Bool {
-        guard let cache, let head = item.headRevision else { return false }
+        if let activity {
+            let saved = activity.persistThreads(item, threads: threads, at: observedAt)
+            if saved { updateToday() }
+            return saved
+        }
+        guard let project, let cache, let head = item.headRevision else { return false }
         do {
             guard let snapshot = try cache.load(accountID: project.accountID, projectID: project.id) else { return false }
             var stored = try ProjectWorkArchive.decode(snapshot.payload)
@@ -375,7 +736,12 @@ struct ProjectWorkPage: View {
     }
 
     @MainActor private func persistDetails(_ item: GitHubWorkItem, _ details: GitHubWorkDetails) -> Bool {
-        guard let cache else { return false }
+        if let activity {
+            let saved = activity.persistDetails(item, details: details)
+            if saved { updateToday() }
+            return saved
+        }
+        guard let project, let cache else { return false }
         do {
             guard let snapshot = try cache.load(accountID: project.accountID, projectID: project.id) else { return false }
             var stored = try ProjectWorkArchive.decode(snapshot.payload)
@@ -400,6 +766,158 @@ struct ProjectWorkPage: View {
             if item.state == "CLOSED", let closed = item.closedAt { return calendar.isDate(closed, inSameDayAs: now) && closed <= now }
             return true
         }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+}
+
+private struct WorkInspection {
+    let id: String
+    let point: CGPoint
+}
+
+private struct WorkInspectionBubble: View {
+    let item: GitHubWorkItem
+    let repository: String?
+    let observation: RepositoryWorkObservation?
+    let link: URL?
+    let close: () -> Void
+    let open: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                WorkPreviewContent(item: item, repositoryName: repository, source: observation)
+                Spacer(minLength: 4)
+                Button("Close preview", systemImage: "xmark.circle.fill", action: close)
+                    .labelStyle(.iconOnly)
+            }
+            HStack {
+                Button("Open in GitGrid", systemImage: "doc.text", action: open)
+                    .labelStyle(.iconOnly)
+                if let link {
+                    Button("Copy link", systemImage: "link") { UIPasteboard.general.url = link }
+                        .labelStyle(.iconOnly)
+                    ShareLink(item: link).labelStyle(.iconOnly)
+                    Link(destination: link) {
+                        Label("Open on GitHub", systemImage: "arrow.up.right.square")
+                            .labelStyle(.iconOnly)
+                    }
+                }
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .shadow(radius: 9, y: 3)
+        .accessibilityIdentifier("activity.workPreview")
+    }
+}
+
+private struct ActivityFilterSheet<Controls: View>: View {
+    let model: ActivityModel
+    @Binding var selection: String
+    let filterControls: Controls
+    let sessionManager: GitHubSessionManager
+    let discovery: GitHubDiscovery
+    let workClient: GitHubWorkClient
+    let onWorkChange: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var projectToEdit: StoredProject?
+    @State private var query = ""
+    @State private var eraseID: Int64?
+    @State private var showErase = false
+    @State private var error: String?
+
+    private var sortedRepositories: [Int64] {
+        model.repositories.keys.filter { id in
+            query.isEmpty || model.repositories[id]?.localizedCaseInsensitiveContains(query) == true
+        }.sorted { model.name(for: .repository($0)).localizedStandardCompare(model.name(for: .repository($1))) == .orderedAscending }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Work") { filterControls }
+                Section("Source") {
+                    choice(.all, symbol: "square.stack.3d.up")
+                    ForEach(model.library.projects) { project in
+                        choice(.project(project.id), symbol: "folder")
+                    }
+                    NavigationLink {
+                        projectManagement
+                    } label: {
+                        Label("Manage Projects", systemImage: "folder.badge.gearshape")
+                    }
+                }
+                Section("Repositories") {
+                    ForEach(sortedRepositories, id: \.self) { id in
+                        choice(.repository(id), symbol: "book.closed")
+                            .swipeActions(edge: .trailing) {
+                                if model.archive.repositories.contains(where: { $0.id == id }) {
+                                    Button("Erase saved work", role: .destructive) {
+                                        eraseID = id
+                                        showErase = true
+                                    }
+                                } else if model.forgotten.contains(id) {
+                                    Button("Resume sync") {
+                                        model.resume(repositoryID: id)
+                                        Task { await model.refresh(source: .repository(id), force: true); onWorkChange() }
+                                    }.tint(.blue)
+                                }
+                            }
+                    }
+                }
+                if let error { Text(error).foregroundStyle(.secondary) }
+            }
+            .searchable(text: $query, prompt: "Find a repository")
+            .navigationTitle("Filters")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .confirmationDialog("Erase saved work from Activity?", isPresented: $showErase, titleVisibility: .visible) {
+                Button("Erase saved work", role: .destructive) {
+                    guard let eraseID else { return }
+                    do {
+                        try model.erase(repositoryID: eraseID)
+                        error = nil
+                        onWorkChange()
+                    } catch { self.error = "Could not erase Activity’s saved work." }
+                }
+            } message: {
+                Text("This pauses Activity updates for this repository until you resume them.")
+            }
+            .sheet(item: $projectToEdit) { project in
+                ProjectSettingsSheet(project: project, library: model.library, sessionManager: sessionManager,
+                    cache: model.cache, discovery: discovery, workClient: workClient, offersProjectWork: false)
+            }
+        }
+    }
+
+    private var projectManagement: some View {
+        List {
+            ForEach(model.library.projects) { project in
+                Button(project.name, systemImage: "folder") { projectToEdit = project }
+            }
+            NavigationLink {
+                RepositoryDiscoveryPage(sessionManager: sessionManager, accountID: model.library.accountID,
+                    account: "connected account", library: model.library, discovery: discovery,
+                    workClient: workClient, offersProjectWork: false)
+            } label: {
+                Label("Choose repositories or manage GitHub access", systemImage: "plus")
+            }
+        }
+        .navigationTitle("Manage Projects")
+    }
+
+    private func choice(_ source: ActivitySource, symbol: String) -> some View {
+        Button {
+            selection = source.saved
+        } label: {
+            HStack {
+                Label(model.name(for: source), systemImage: symbol)
+                Spacer()
+                if selection == source.saved { Image(systemName: "checkmark") }
+            }
+        }
+        .accessibilityAddTraits(selection == source.saved ? .isSelected : [])
+        .accessibilityIdentifier("activity.source.\(source.saved)")
     }
 }
 
@@ -723,6 +1241,7 @@ private struct ProjectSettingsSheet: View {
     let cache: WorkCache?
     let discovery: GitHubDiscovery
     let workClient: GitHubWorkClient
+    var offersProjectWork = true
     @Environment(\.dismiss) private var dismiss
     @State private var pendingRemoval: RepositoryReference?
     @State private var showRemovalConfirmation = false
@@ -762,7 +1281,7 @@ private struct ProjectSettingsSheet: View {
                     NavigationLink {
                         RepositoryDiscoveryPage(sessionManager: sessionManager, accountID: library.accountID,
                             account: "connected account", library: library, preferredProjectID: project.id,
-                            discovery: discovery, workClient: workClient)
+                            discovery: discovery, workClient: workClient, offersProjectWork: offersProjectWork)
                     } label: {
                         Label("Add Repository", systemImage: "plus")
                     }
@@ -802,14 +1321,29 @@ private struct ProjectSettingsSheet: View {
     }
 }
 
+private struct WorkShareTarget: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+private struct WorkShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
 private struct WorkGridCell: View {
     let item: GitHubWorkItem
     let repositoryName: String?
-    let showDetails: Bool
-    let source: RepositoryWorkObservation?
     let open: () -> Void
     let preview: () -> Void
-    @Environment(\.openURL) private var openURL
+    var usesCollectionSelection = false
+    @ScaledMetric(relativeTo: .caption) private var detailWidth: CGFloat = 115
+    @Environment(\.gridSlotContentOpacity) private var contentOpacity
 
     private var tint: Color {
         switch item.checkStatus {
@@ -849,65 +1383,72 @@ private struct WorkGridCell: View {
     }
 
     var body: some View {
-        Button(action: open) {
-            RoundedRectangle(cornerRadius: 6)
-                .fill(tint.opacity(0.25))
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 320)
-                .overlay {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .top, spacing: 2) {
-                            Image(systemName: item.kind == .pullRequest ? "arrow.trianglehead.pull" : "circle.dotted")
-                                .foregroundStyle(tint)
-                            Spacer(minLength: 0)
-                            if item.state == "MERGED" { Image(systemName: "arrow.trianglehead.merge") }
-                            else if item.state == "CLOSED" { Image(systemName: "xmark.circle") }
-                            else if item.state != "OPEN" { Text("?") }
-                            if !showDetails, let reviewSymbol {
-                                Image(systemName: reviewSymbol)
-                                    .foregroundStyle(reviewColor)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .font(.caption2)
-                        Spacer(minLength: 0)
-                        if showDetails {
-                            Text("#\(String(item.number)) · \(item.state)").font(.caption)
-                            Text(item.title).font(.caption).lineLimit(3)
-                        }
-                        HStack(spacing: 2) {
-                            if showDetails, let reviewSymbol {
-                                Image(systemName: reviewSymbol)
-                                    .foregroundStyle(reviewColor)
-                                    .accessibilityHidden(true)
-                            }
-                            Spacer(minLength: 0)
-                            if !showDetails {
-                                Text(verbatim: String(item.number)).font(.caption2.monospacedDigit())
-                                    .lineLimit(1).minimumScaleFactor(0.55).allowsTightening(true)
-                            }
-                        }.font(.caption2)
-                    }.padding(6).foregroundStyle(.primary)
-                }
+        Group {
+            if usesCollectionSelection {
+                card
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { open() }
+            } else {
+                Button(action: open) { card }
+                    .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("work.\(item.id)")
         .accessibilityLabel((repositoryName.map { "\($0), " } ?? "Repository unavailable, ") + (item.kind == .pullRequest
             ? "Pull request \(item.number), \(item.title), \(item.state)\(item.isDraft ? ", draft" : ""), CI \(item.checkStatus ?? "unavailable")\(reviewAccessibility)"
             : "Issue \(item.number), \(item.title), \(item.state)"))
         .accessibilityAction(named: Text("Preview"), preview)
-        .contextMenu {
-            Button("Preview", systemImage: "eye", action: preview)
-            Button("Open in GitGrid", systemImage: "doc.text") { open() }
-            if let url = GitHubSourceLink.eligible(item.url, repository: repositoryName, kind: item.kind, number: item.number) {
-                Button("Open on GitHub", systemImage: "arrow.up.right.square") { openURL(url) }
-                ShareLink(item: url).accessibilityIdentifier("source.share")
-            } else {
-                Text("Source link unavailable")
+
+    }
+
+    private var card: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(tint.opacity(0.25))
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: 320)
+            .overlay {
+                GeometryReader { geometry in
+                    cardContent(width: geometry.size.width)
+                }
+                .clipped()
             }
-        } preview: {
-            WorkPreviewContent(item: item, repositoryName: repositoryName, source: source).padding()
+    }
+
+    private func cardContent(width: CGFloat) -> some View {
+        let threshold = min(220, detailWidth)
+        let reveal = min(1, max(0, (width - threshold * 0.75) / (threshold * 0.5)))
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .top, spacing: 2) {
+                Image(systemName: item.kind == .pullRequest ? "arrow.trianglehead.pull" : "circle.dotted")
+                    .foregroundStyle(tint)
+                Spacer(minLength: 0)
+                if item.state == "MERGED" { Image(systemName: "arrow.trianglehead.merge") }
+                else if item.state == "CLOSED" { Image(systemName: "xmark.circle") }
+                else if item.state != "OPEN" { Text("?") }
+                if let reviewSymbol {
+                    Image(systemName: reviewSymbol).foregroundStyle(reviewColor).accessibilityHidden(true)
+                }
+            }
+            .font(.caption2)
+            Spacer(minLength: 0)
+            HStack(spacing: 3) {
+                Spacer(minLength: 0)
+                Text("#\(String(item.number))")
+                    .font(.caption2.monospacedDigit())
+                    .lineLimit(1).minimumScaleFactor(0.55).allowsTightening(true)
+                    .layoutPriority(1)
+                if reveal > 0 {
+                    Text(item.state).font(.caption2).lineLimit(1).opacity(reveal)
+                }
+            }
+            if reveal > 0 {
+                Text(item.title).font(.caption).lineLimit(3).opacity(reveal)
+            }
         }
+        .padding(6)
+        .foregroundStyle(.primary)
+        .opacity(contentOpacity)
     }
 
 }
@@ -967,6 +1508,7 @@ private struct WorkDetailSheet: View {
     let onThreads: @MainActor (GitHubWorkItem, GitHubReviewThreads, Date) -> Bool
     let onDetails: @MainActor (GitHubWorkItem, GitHubWorkDetails) -> Bool
     var historicalSnapshotAt: Date? = nil
+    var allowsLiveUpdates = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var expandedThreads: GitHubReviewThreads?
@@ -1021,7 +1563,7 @@ private struct WorkDetailSheet: View {
                     WorkDescriptionDetails(details: details)
                     if item.kind == .issue {
                         IssueRelationshipDetails(relationships: details.issueRelationships, loading: loadingLinks,
-                            canLoad: historicalSnapshotAt == nil && !loadingDetails && loadingRelation == nil, loadError: linkError,
+                            canLoad: historicalSnapshotAt == nil && allowsLiveUpdates && !loadingDetails && loadingRelation == nil, loadError: linkError,
                             loadingRelation: loadingRelation, relationError: relationError,
                             onLoadMore: { Task { await loadMoreLinks() } },
                             onLoadRelation: { kind in Task { await loadMoreRelation(kind) } })
@@ -1037,6 +1579,7 @@ private struct WorkDetailSheet: View {
                 }
                 if let url = GitHubSourceLink.eligible(item.url, repository: repositoryName, kind: item.kind, number: item.number) {
                     Button("Open on GitHub", systemImage: "arrow.up.right.square") { openURL(url) }
+                    Button("Copy link", systemImage: "link") { UIPasteboard.general.url = url }
                     ShareLink(item: url).accessibilityIdentifier("source.share")
                 } else {
                     Text("Source link unavailable").foregroundStyle(.secondary)
@@ -1044,8 +1587,8 @@ private struct WorkDetailSheet: View {
             }
             .navigationTitle(item.kind == .pullRequest ? "Pull Request" : "Issue")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .task {
-                guard historicalSnapshotAt == nil else { return }
+            .task(id: allowsLiveUpdates) {
+                guard allowsLiveUpdates, historicalSnapshotAt == nil else { return }
                 async let detail: Void = loadDetails()
                 async let threads: Void = loadThreadsIfNeeded()
                 _ = await (detail, threads)
@@ -1064,7 +1607,7 @@ private struct WorkDetailSheet: View {
     }
 
     @MainActor private func loadDetails() async {
-        guard !loadingDetails else { return }
+        guard allowsLiveUpdates, !loadingDetails else { return }
         loadingDetails = true
         detailError = false
         defer { loadingDetails = false }
@@ -1081,7 +1624,7 @@ private struct WorkDetailSheet: View {
     }
 
     @MainActor private func loadThreadsIfNeeded() async {
-        guard item.kind == .pullRequest, item.reviewThreads?.isComplete == false,
+        guard allowsLiveUpdates, item.kind == .pullRequest, item.reviewThreads?.isComplete == false,
               let head = item.headRevision else { return }
         loadingThreads = true
         defer { loadingThreads = false }
@@ -1102,7 +1645,7 @@ private struct WorkDetailSheet: View {
     }
 
     @MainActor private func loadMoreLinks() async {
-        guard !loadingLinks, !loadingDetails, loadingRelation == nil else { return }
+        guard allowsLiveUpdates, !loadingLinks, !loadingDetails, loadingRelation == nil else { return }
         loadingLinks = true
         linkError = false
         defer { loadingLinks = false }
@@ -1121,7 +1664,7 @@ private struct WorkDetailSheet: View {
     }
 
     @MainActor private func loadMoreRelation(_ kind: GitHubIssueRelationKind) async {
-        guard loadingRelation == nil, !loadingLinks, !loadingDetails else { return }
+        guard allowsLiveUpdates, loadingRelation == nil, !loadingLinks, !loadingDetails else { return }
         loadingRelation = kind
         relationError = nil
         defer { loadingRelation = nil }

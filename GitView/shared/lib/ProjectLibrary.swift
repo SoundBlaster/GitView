@@ -7,6 +7,14 @@ import OSLog
 import ProjectStore
 import WorkCache
 
+extension DiscoveryResult {
+    func reference(for repository: GitHubRepository) -> RepositoryReference {
+        let access = installationIDsByRepositoryID[repository.id].map { RepositoryInstallationAccess(installationID: $0) }
+        return RepositoryReference(id: repository.id, fullName: repository.fullName, isPrivate: repository.isPrivate,
+                                   nodeID: repository.nodeID, installationAccess: access)
+    }
+}
+
 /// One coordinator owns token rotation for all in-process consumers.
 @MainActor enum GitHubSessionRuntime {
     static let manager: GitHubSessionManager = {
@@ -155,13 +163,14 @@ struct BackgroundRefreshSession: Equatable {
     func run() async throws {
         let initial = projects()
         var observations: [Int64: RepositoryWorkRefresh] = [:]
-        for project in initial where project.repositories.contains(where: { !$0.syncPaused }) {
+        for project in initial where project.repositories.contains(where: \.canSynchronize) {
             try Task.checkCancellation()
             guard try await isCurrent() else { return }
             guard try needsRefresh(project) else { continue }
             var batch: [RepositoryWorkRefresh] = []
-            for repository in project.repositories where !repository.syncPaused {
+            for repository in project.repositories where repository.canSynchronize {
                 try Task.checkCancellation()
+                guard projects().contains(where: { $0.id == project.id && $0.repositories.contains(repository) }) else { continue }
                 let observation: RepositoryWorkRefresh
                 if let existing = observations[repository.id] { observation = existing }
                 else {
@@ -191,16 +200,16 @@ struct BackgroundRefreshSession: Equatable {
     func run(after previous: UUID?, repositoryAfter: (UUID) -> Int64? = { _ in nil }, now: Date = .now) async throws -> Outcome {
         try Task.checkCancellation()
         guard let before = try session() else { return .unavailable }
-        guard try projects(before.accountID).contains(where: { $0.repositories.contains(where: { !$0.syncPaused }) }) else { return .unavailable }
+        guard try projects(before.accountID).contains(where: { $0.repositories.contains(where: \.canSynchronize) }) else { return .unavailable }
         try await prepare(before.accountID)
         try Task.checkCancellation()
         guard let initial = try session(), initial.accountID == before.accountID else { return .superseded }
         guard initial.expiresAt.map({ $0 > now }) ?? true else { return .unavailable }
-        let candidates = try projects(initial.accountID).filter { $0.repositories.contains(where: { !$0.syncPaused }) }
+        let candidates = try projects(initial.accountID).filter { $0.repositories.contains(where: \.canSynchronize) }
             .sorted { $0.id.uuidString < $1.id.uuidString }
         guard !candidates.isEmpty else { return .unavailable }
         let selected = candidates.first { candidate in previous.map { candidate.id.uuidString > $0.uuidString } ?? false } ?? candidates[0]
-        let sorted = selected.repositories.filter { !$0.syncPaused }.sorted { $0.id < $1.id }
+        let sorted = selected.repositories.filter(\.canSynchronize).sorted { $0.id < $1.id }
         let remaining = sorted.filter { repository in repositoryAfter(selected.id).map { repository.id > $0 } ?? true }
         let batch = Array((remaining.isEmpty ? sorted : remaining).prefix(3))
         let observations = try await fetch(initial.token, selected, batch)
@@ -286,9 +295,7 @@ struct BackgroundRefreshSession: Equatable {
         guard let project = projects.first(where: { $0.id == projectID }) else { throw ProjectStoreError.invalidProject }
         var repositories = project.repositories
         if let index = repositories.firstIndex(where: { $0.id == repository.id }) {
-            let current = repositories[index]
-            repositories[index] = RepositoryReference(id: repository.id, fullName: repository.fullName, isPrivate: repository.isPrivate,
-                                                       nodeID: repository.nodeID ?? current.nodeID, syncPaused: current.syncPaused)
+            repositories[index] = repositories[index].applyingSourceMetadata(repository)
         }
         else { repositories.append(repository) }
         _ = try store.updateRepositories(accountID: accountID, projectID: projectID, repositories: repositories)
@@ -309,7 +316,7 @@ struct BackgroundRefreshSession: Equatable {
         let updated = project.repositories.map { repository in
             guard repository.id == repositoryID else { return repository }
             return RepositoryReference(id: repository.id, fullName: repository.fullName, isPrivate: repository.isPrivate,
-                                       nodeID: repository.nodeID, syncPaused: paused)
+                                       nodeID: repository.nodeID, syncPaused: paused, installationAccess: repository.installationAccess)
         }
         _ = try store.updateRepositories(accountID: accountID, projectID: projectID, repositories: updated)
         try reload()
@@ -331,6 +338,14 @@ struct BackgroundRefreshSession: Equatable {
 
     func reconcile(observed: [RepositoryReference]) throws {
         try store.reconcile(accountID: accountID, observed: observed)
+        try reload()
+    }
+
+    func reconcile(discovery: DiscoveryResult) throws {
+        // A failed active installation could still list a transferred repository.
+        let suspended = discovery.isComplete ? discovery.suspendedInstallationIDs : []
+        try store.reconcile(accountID: accountID, observed: discovery.repositories.map { discovery.reference(for: $0) },
+                            suspendedInstallationIDs: suspended)
         try reload()
     }
 }

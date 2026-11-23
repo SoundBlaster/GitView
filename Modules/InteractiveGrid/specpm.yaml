@@ -1,0 +1,28 @@
+apiVersion: specpm.dev/v0.1
+kind: SpecPackage
+metadata:
+  id: gitview.interactive-grid
+  name: Interactive Grid
+  version: 0.1.0
+  summary: Drive a collection layout transition from pinch progress while keeping a source item anchored.
+  license: Apache-2.0
+  authors:
+    - name: GitView
+specs:
+  - path: specs/boundary.spec.yaml
+index:
+  provides:
+    capabilities:
+      - gitview.grid.interactive_transition
+      - gitview.grid.activity_calendar
+  requires:
+    capabilities: []
+compatibility:
+  platforms:
+    - ios
+  languages:
+    - swift
+keywords:
+  - grid
+  - pinch
+foreignArtifacts: []

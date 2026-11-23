@@ -1,16 +1,33 @@
 import CoreData
 import Foundation
 
+public struct RepositoryInstallationAccess: Codable, Hashable, Sendable {
+    public let installationID: Int64
+    public let isSuspended: Bool
+    public let revision: UUID
+
+    public init(installationID: Int64, isSuspended: Bool = false) {
+        self.installationID = installationID
+        self.isSuspended = isSuspended
+        self.revision = UUID()
+    }
+}
+
 public struct RepositoryReference: Codable, Hashable, Sendable {
     public let id: Int64
     public let fullName: String
     public let isPrivate: Bool
     public let nodeID: String?
     public let syncPaused: Bool
-    public init(id: Int64, fullName: String, isPrivate: Bool, nodeID: String? = nil, syncPaused: Bool = false) {
+    public let installationAccess: RepositoryInstallationAccess?
+    public var canSynchronize: Bool { !syncPaused && installationAccess?.isSuspended != true }
+
+    public init(id: Int64, fullName: String, isPrivate: Bool, nodeID: String? = nil, syncPaused: Bool = false,
+                installationAccess: RepositoryInstallationAccess? = nil) {
         self.id = id; self.fullName = fullName; self.isPrivate = isPrivate; self.nodeID = nodeID; self.syncPaused = syncPaused
+        self.installationAccess = installationAccess
     }
-    private enum CodingKeys: String, CodingKey { case id, fullName, isPrivate, nodeID, syncPaused }
+    private enum CodingKeys: String, CodingKey { case id, fullName, isPrivate, nodeID, syncPaused, installationAccess }
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(Int64.self, forKey: .id)
@@ -18,6 +35,29 @@ public struct RepositoryReference: Codable, Hashable, Sendable {
         isPrivate = try container.decode(Bool.self, forKey: .isPrivate)
         nodeID = try container.decodeIfPresent(String.self, forKey: .nodeID)
         syncPaused = try container.decodeIfPresent(Bool.self, forKey: .syncPaused) ?? false
+        installationAccess = try container.decodeIfPresent(RepositoryInstallationAccess.self, forKey: .installationAccess)
+    }
+
+    public func applyingSourceMetadata(_ source: RepositoryReference) -> RepositoryReference {
+        let access: RepositoryInstallationAccess?
+        if let confirmed = source.installationAccess {
+            let unchanged = installationAccess?.installationID == confirmed.installationID
+                && installationAccess?.isSuspended == confirmed.isSuspended
+            access = unchanged ? installationAccess
+                : RepositoryInstallationAccess(installationID: confirmed.installationID, isSuspended: confirmed.isSuspended)
+        } else {
+            guard installationAccess?.isSuspended != true else { return self }
+            access = installationAccess
+        }
+        return RepositoryReference(id: id, fullName: source.fullName, isPrivate: source.isPrivate,
+                                   nodeID: source.nodeID ?? nodeID, syncPaused: syncPaused, installationAccess: access)
+    }
+
+    fileprivate func suspendingInstallation(ifListed suspendedInstallationIDs: Set<Int64>) -> RepositoryReference {
+        guard isPrivate, let installationAccess, !installationAccess.isSuspended,
+              suspendedInstallationIDs.contains(installationAccess.installationID) else { return self }
+        return RepositoryReference(id: id, fullName: fullName, isPrivate: isPrivate, nodeID: nodeID, syncPaused: syncPaused,
+                                   installationAccess: .init(installationID: installationAccess.installationID, isSuspended: true))
     }
 }
 
@@ -108,8 +148,8 @@ public enum ProjectStoreError: Error, Equatable {
         return StoredProject(id: projectID, accountID: accountID, name: name, repositories: repositories)
     }
 
-    /// Applies positive source observations by numeric ID without inferring anything from missing IDs.
-    public func reconcile(accountID: Int64, observed: [RepositoryReference]) throws {
+    /// Applies confirmed access and identity evidence to matching repositories for this account.
+    public func reconcile(accountID: Int64, observed: [RepositoryReference], suspendedInstallationIDs: Set<Int64> = []) throws {
         guard accountID > 0, observed.allSatisfy({ $0.id > 0 && !$0.fullName.isEmpty }),
               Set(observed.map(\.id)).count == observed.count else { throw ProjectStoreError.invalidProject }
         let byID = Dictionary(uniqueKeysWithValues: observed.map { ($0.id, $0) })
@@ -123,9 +163,11 @@ public enum ProjectStoreError: Error, Equatable {
                 throw ProjectStoreError.invalidStoredData
             }
             let updated = current.map { reference -> RepositoryReference in
-                guard let source = byID[reference.id] else { return reference }
-                return RepositoryReference(id: source.id, fullName: source.fullName, isPrivate: source.isPrivate,
-                                           nodeID: source.nodeID ?? reference.nodeID, syncPaused: reference.syncPaused)
+                if let source = byID[reference.id], source.installationAccess != nil {
+                    return reference.applyingSourceMetadata(source)
+                }
+                let scoped = reference.suspendingInstallation(ifListed: suspendedInstallationIDs)
+                return byID[reference.id].map { scoped.applyingSourceMetadata($0) } ?? scoped
             }
             if updated != current { updates.append((record, try JSONEncoder().encode(updated))) }
         }

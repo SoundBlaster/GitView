@@ -11,6 +11,7 @@ struct RepositoryDiscoveryPage: View {
     var preferredProjectID: UUID? = nil
     var discovery: GitHubDiscovery = GitHubDiscovery()
     var workClient: GitHubWorkClient = GitHubWorkClient()
+    var offersProjectWork = true
     @State private var result: DiscoveryResult?
     @State private var repositories: [GitHubRepository] = []
     @State private var freshRepositoryIDs = Set<Int64>()
@@ -57,10 +58,12 @@ struct RepositoryDiscoveryPage: View {
                         ForEach(previouslyAddedButUnlisted, id: \.id) { repository in
                             VStack(alignment: .leading) {
                                 Label(repository.fullName, systemImage: repository.isPrivate ? "lock" : "book.closed")
-                                Text("Not returned by the last complete GitHub App discovery. Saved Project data remains available.")
+                                Text(repository.installationAccess?.isSuspended == true
+                                     ? "GitHub App installation suspended. Saved Project data remains available."
+                                     : "Not returned by the last complete GitHub App discovery. Saved Project data remains available.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }.accessibilityIdentifier("discovery.previouslyAdded.\(repository.id)")
-                            if let library {
+                            if offersProjectWork, let library {
                                 ForEach(library.projects.filter { project in project.repositories.contains { $0.id == repository.id } }) { project in
                                     NavigationLink {
                                         ProjectWorkPage(project: project, sessionManager: sessionManager, library: library, workClient: workClient, discovery: discovery)
@@ -109,8 +112,10 @@ struct RepositoryDiscoveryPage: View {
         .task { await load() }
         .refreshable { await load() }
         .sheet(item: $selected) { repository in
-            if let library {
-                ProjectCreationSheet(repository: repository, library: library, canSave: freshRepositoryIDs.contains(repository.id) && !isLoading, preferredProjectID: preferredProjectID)
+            if let library, let result {
+                ProjectCreationSheet(repository: result.reference(for: repository), library: library,
+                                     canSave: freshRepositoryIDs.contains(repository.id) && !isLoading,
+                                     preferredProjectID: preferredProjectID)
             }
         }
     }
@@ -133,9 +138,7 @@ struct RepositoryDiscoveryPage: View {
             var metadataProblem = false
             if let library {
                 do {
-                    try library.reconcile(observed: updated.repositories.map {
-                        RepositoryReference(id: $0.id, fullName: $0.fullName, isPrivate: $0.isPrivate, nodeID: $0.nodeID)
-                    })
+                    try library.reconcile(discovery: updated)
                 } catch { metadataProblem = true }
             }
             if updated.isComplete {

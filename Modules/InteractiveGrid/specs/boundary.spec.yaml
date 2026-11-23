@@ -1,0 +1,48 @@
+apiVersion: specpm.dev/v0.1
+kind: BoundarySpec
+metadata:
+  id: gitview.interactive-grid
+  title: Interactive grid transition boundary
+  version: 0.1.0
+  status: draft
+  authors:
+    - name: GitView
+intent:
+  summary: Track reversible collection-layout progress and retain a selected source item in the viewport.
+scope:
+  boundedContext: Grid presentation
+  includes:
+    - Capture an item identity and viewport position before a layout transition.
+    - Interpolate consecutive density intervals as pinch scale changes and keep the directly focused cell under the moving touch midpoint.
+    - Change neighboring card content within those grid positions while maintaining the same focused object.
+    - Cancel when the source item is no longer present rather than targeting another item at the former index.
+    - Host a supplied collection and route pinch progress and refresh interactions.
+    - Present native context preview or report slide inspection across supplied cells, as configured by the caller.
+    - Present supplied dated activity in a continuous calendar-to-event zoom with a fixed pinch-start anchor, two-axis pan and sliding long-press inspection.
+    - Provide a list of supplied events as an accessible alternative to direct calendar gestures.
+    - Update the calendar dataset in place, retaining the zoom and a day or event anchor when available.
+  excludes:
+    - Fetch work or define product filters and card content.
+    - Define the product density steps or choose the next navigation scope.
+provides:
+  capabilities:
+    - id: gitview.grid.interactive_transition
+      role: primary
+      summary: Present an interpolated UIKit grid and commit or cancel the adjacent density change.
+    - id: gitview.grid.activity_calendar
+      role: secondary
+      summary: Present supplied activity days and events with semantic zoom and inspection.
+requires:
+  capabilities: []
+interfaces:
+  inbound: []
+  outbound: []
+constraints: []
+effects: {}
+evidence: []
+provenance:
+  confidence: medium
+  notes:
+    - GITVIEW-SPEC-0035 and GITVIEW-SPEC-0075 describe the product gesture and identity boundaries.
+    - GITVIEW-SPEC-0015 and GITVIEW-SPEC-0018 describe sliding preview and calendar semantics.
+implementationBindings: []

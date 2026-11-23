@@ -4,7 +4,7 @@ metadata:
   id: gitview.ios-app
   name: GitView iOS app
   version: 0.1.0
-  summary: Compose the GitGrid iOS project overview, source access and locally retained work.
+  summary: Compose the GitGrid Activity workspace, source access and locally retained work.
   license: Apache-2.0
   authors:
     - name: GitView
