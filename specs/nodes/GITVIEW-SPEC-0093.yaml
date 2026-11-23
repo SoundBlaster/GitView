@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0093
 title: GitView - Preview availability and changing observations
 kind: spec
 created_at: '2026-11-16T11:12:00Z'
-updated_at: '2026-11-16T19:57:34Z'
+updated_at: '2026-11-22T17:49:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0050
@@ -17,6 +17,8 @@ depends_on:
 - GITVIEW-SPEC-0036
 - GITVIEW-SPEC-0044
 sources:
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0093.yaml
   preview_proposal: docs/drafts/ux-preview-interactions.md
 specification:
@@ -28,12 +30,10 @@ specification:
   - gitview:Issue
   objective: Keep the selected object's preview useful and correctly attributed as data availability and
     source observations change.
-  authority_boundary: The first-version static preview and local retention after confirmed private Repository
-    revocation are selected. Optional refresh timing, platform presentation and other account-change disclosure
-    beyond 0019 remain open; the later sliding preview is not established here. When GitHub externally
-    revokes access to a private Repository, the retained-data visibility and local access described here
-    apply while the relevant account remains active. Independently of revocation, while account B is active,
-    the account-switch boundary in 0019 applies. Behavior after returning to A is not selected.
+  authority_boundary: First-version preview and local retention after confirmed private Repository revocation
+    are selected. Sliding inspection follows 0015; optional refresh timing and platform presentation remain
+    open. When GitHub externally revokes access, retained-data visibility applies while the relevant account
+    remains active. While account B is active, account-switch boundaries in 0019 apply.
   requirements:
     local_availability: Open a preview of already available supported local data where eligible for local
       display under 0019 without waiting for a network response. Identify the same selected object and

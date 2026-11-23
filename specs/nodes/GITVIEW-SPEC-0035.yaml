@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0035
 title: GitView - Density changes within an overview
 kind: spec
 created_at: '2026-11-16T08:17:00Z'
-updated_at: '2026-11-16T19:45:17Z'
+updated_at: '2026-11-22T17:49:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0014
@@ -13,10 +13,15 @@ depends_on:
 - GITVIEW-SPEC-0032
 - GITVIEW-SPEC-0047
 sources:
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0035.yaml
   predecessor_revision: 9c598dd
   dense_prototype: docs/drafts/dense-overview-prototype.md
   pinch_scope_decision: conversation_memory/sketches/gitview/revisions/408e46cab5da424d829e0ce07503fd28/metadata.json
+  pinch_reflow_decision: docs/implementation/status.md
+  pinch_focus_decision: docs/implementation/status.md
+  pinch_label_readability: docs/implementation/status.md
 specification:
   ontology_refs:
   - gitview:Project
@@ -25,15 +30,19 @@ specification:
   - gitview:Issue
   objective: Let the operator move between a dense overview and more detailed cards without losing the
     meaning or scope of the selected work.
-  authority_boundary: This node refines the selected Photos-inspired in-scope density change. Exact column
-    counts, animation, gesture arbitration, visual cues and native performance remain to be evaluated;
-    this node does not establish implementation readiness.
+  authority_boundary: The owner selected the ActivityZoom interaction as the reference for continuous
+    semantic zoom and a stationary pinch-start anchor. Exact platform implementation, visual cues and
+    performance remain to be evaluated.
   requirements:
-    scale: Pinch changes grid detail through discrete density steps, with visual feedback as the operator
-      moves between them. At maximum cell size, the gesture transitions to the intended next level under
-      0014; the boundary depends on grid width and the maximum cell size in points. Approximate examples
-      of eight columns and a hundred objects illustrate desired scale, not fixed counts or a performance
-      guarantee.
+    scale: Pinch continuously changes cell geometry and detail during the gesture. On release the view
+      settles to a stable density checkpoint; release velocity may select a checkpoint in the gesture
+      direction. Approximate counts illustrate desired scale rather than fixed requirements.
+    reflow: The chosen day or object and its relative position are anchored to the point where pinch begins.
+      Moving both fingers together during the same pinch does not pan the surface. As scale changes, surrounding
+      content and detail reflow continuously. The same source object retains its identity; the view settles
+      to a stable density on release. In the current-work grid, when neighboring objects exist, keep the
+      visible grid filled with coherent rows and normal intercell spacing throughout the gesture and settling.
+      Keep labels legible.
     selection: Changing density alone does not change the selected Project or Repository, period, explicit
       filters, object identity, lifecycle state, source observation or collection coverage. An independent
       refresh or membership change may still alter the collection and retains its own explanation.
@@ -41,24 +50,28 @@ specification:
       from Issue, identify and inspect objects without relying on color alone. Larger cells can reveal
       more supported information. A detail omitted for lack of space is not an assertion that it is zero,
       current, complete or healthy.
+    readable_transition: When text changes with density or neighboring content changes, labels in the
+      same cell remain legible without overlapping.
     project_overview: At the Projects overview, changing density does not change a Project or its actual
       summary scope. Preserve an available route to the applicable Project summary even when not all values
       fit in a compact cell.
     focus: Preserve the identity of an available focused or anchored object and a meaningful position
       where possible as density changes. If an independent data or scope change makes it unavailable,
       use a supported fallback under 0024 without presenting another object as the original.
-    navigation: Before the maximum cell-size boundary, density changes keep the current scope. At the
-      boundary an intentional transition enters the corresponding next level under 0014; ambiguous target
-      selection must not silently open another object. Exact anchoring and reverse behavior remain open.
+    navigation: Continuous zoom and calendar day-to-event reveal follow 0014 and 0018. Object opening
+      retains the intended object and applicable context; if the target is ambiguous, use a supported
+      fallback.
     accessibility: Provide an accessible alternative to pinch and a way to identify and inspect objects
       without relying on color or tiny targets alone under 0032. Large text or screen size can change
       the layout rather than forcing an illustrative column count.
-    preview: The first-version static preview remains available for an eligible object under 0031. Sliding
-      inspection is a later direction and its activation is not selected here.
+    preview: Long press supports inspection under 0015 and 0031. While the press remains active, sliding
+      to another eligible cell retargets the inspection bubble.
   scenarios:
+    pinch_in_progress: Start a pinch over a PR, expand through multiple density transitions, and move
+      both fingers together without changing their separation. The anchor remains at the pinch-start screen
+      point. Reversing scale reverses the presentation, and release settles at a stable density.
     stable_selection: A Project grid contains 100 identified objects and no independent data change occurs.
-      Before the maximum-size boundary is reached, changing density retains the same selected objects,
-      Project, period and filters.
+      Changing density retains the same selected objects, Project, period and filters.
     focused_object: A PR remains in the selection while the number of visible columns changes. Preserve
       its supported identity and a meaningful position where possible rather than selecting the object
       now occupying its former cell.
@@ -68,17 +81,21 @@ specification:
       new data to the refresh, not to pinch; do not silently clear saved filters or claim complete coverage
       without evidence.
   open_questions:
-  - Native collection layout, animation, anchoring and gesture coordination across density levels.
+  - Native layout, animation, and gesture coordination across density levels.
   - Exact visual and accessible cues at each scale and the treatment of independent changes during interaction.
   - How the intended target and return or reverse transition are established at a level boundary.
   ontology_status: Project, Repository, PullRequest and Issue use selected ontology vocabulary; density
     and visual position are presentation concepts rather than new domain entities.
 acceptance:
-- Before the boundary, changing density preserves the applicable collection scope, period, filters and
-  object identities; at the boundary the intended next-level transition follows 0014.
+- During pinch, cell geometry and detail update before release. The anchor stays at the pinch-start screen
+  point when both fingers move together, and the same object retains its identity.
+- Changing density preserves applicable collection scope, period, filters and object identities. Calendar
+  semantic zoom follows 0018; object opening retains the intended target.
 - Dense and spacious presentations retain accessible identification and inspection of available objects
   without relying solely on color or pinch.
 - A focused object remains the same object where it is available; an unavailable origin is not silently
   replaced by another object.
 - Larger text can alter the number of columns without removing access to essential content and actions.
 - Independently observed data changes remain distinguishable from the effect of changing density.
+- When neighboring work objects exist, the visible current-work grid remains filled with coherent rows
+  and normal intercell spacing during pinch and settling.

@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0006
 title: GitView - Project contents and navigation
 kind: spec
 created_at: '2026-11-15T20:53:00Z'
-updated_at: '2026-11-16T19:42:49Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0001
@@ -11,6 +11,7 @@ depends_on:
 relates_to:
 - GITVIEW-SPEC-0007
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0006.yaml
   predecessor_revision: eed15c6dc028565c5ade0bc0283d6480b2102cd3
   owner_selection: docs/drafts/project-summary-proposal.md
@@ -24,57 +25,31 @@ specification:
   - gitview:projectIncludesRepository
   - gitview:PullRequest
   - gitview:Issue
-  objective: Let the operator navigate from a Project overview to its repositories and their work while
-    retaining context.
-  authority_boundary: This node records selected navigation outcomes and bounded refinement, not the complete
-    predecessor draft, ontology approval or implementation readiness.
+  objective: Let the operator use a Project's current repository membership to scope Activity.
+  authority_boundary: This node selects Project as a source filter. Membership management remains separate
+    under 0005 and 0025. Repository access and retained data follow 0019.
   requirements:
-    context: Project and Repository remain distinct and identifiable in the permitted context. Repository
-      membership follows its identity rather than its current organization, owner or name. One Repository
-      in two Projects retains the context of the Project from which it was opened.
-    composition_route: For a Project with several Repositories, ordinary Project entry opens one Project-wide
-      PR and Issue grid spanning the applicable member scope. The list of member Repositories is available
-      in Project settings. The operator can inspect permitted members and reach each member’s work; the
-      exact navigation route remains open. Repositories from different GitHub organizations remain within
-      the same Project; restricted information follows the applicable access policy.
-    single_repository: For a Project containing one Repository, reach its work without a redundant intermediate
-      Repository screen. Preserve the distinction and permitted source context of both Project and Repository.
-    signal_route: A selectable Project summary signal offers direct access to its corresponding work selection
-      across the applicable member scope without first traversing individual Repositories. Show each object's
-      source Repository where permitted, and retain the origin signal or filter and its scope. Selection
-      semantics, metric computation and evidence require separate refinement.
-    continuity: Density changes within the same scope do not silently change Project, Repository scope,
-      applicable time period or filters. When returning from an object, preserve the valid originating
-      context, applicable period, filter and scale, and restore position where possible; if the origin
-      is no longer valid or cannot be verified, do not silently present a different scope as the original.
-    observations: Incomplete or unavailable observations do not establish an empty Repository, remove
-      a Project member, or prove that a signal selection is exhaustive. Convey applicable coverage limitations
-      without disclosing restricted data.
+    project_scope: Selecting a Project in Activity selects its currently confirmed member repositories.
+      The same selection works with one or several repositories, including members from different GitHub
+      organizations.
+    repository_scope: A Repository can be selected directly in Activity, regardless of whether it belongs
+      to a Project. The Project member list remains available in management.
+    signal_route: A selectable Project summary signal reaches the work it represents with its original
+      scope, period, applicable filters and coverage under 0092. This temporary selection does not rewrite
+      ordinary persisted filters.
+    continuity: Changing a source filter updates Activity in place. Keep period, zoom and the existing
+      anchor where applicable under 0024.
+    coverage: Selecting a Project or Repository does not establish complete observations. Retain supported
+      scope, identity and coverage when observations are incomplete or restricted.
   scenarios:
-    single_member: A Project has one Repository. The operator reaches its PR and Issue work without an
-      equivalent second Repository screen, while the Project and source Repository remain distinguishable
-      where permitted.
-    multiple_members: A Project includes two Repositories in different organizations. Opening it shows
-      one Project-wide work grid; the operator can inspect the member list in Project settings without
-      treating organizations as Project boundaries.
-    signal: A Project's failed-CI signal is selected. The corresponding PR selection spans its applicable
-      member scope, identifies permitted source Repositories and reflects incomplete coverage where applicable.
-    return: After opening a PR from a filtered Project selection, returning retains the valid Project,
-      applicable period, filter and density, restoring the prior location when possible rather than silently
-      switching Project.
+    multiple_members: Selecting P displays work from A and B in Activity. Selecting A directly restricts
+      the same surface to A. Clearing the source filter returns the broader account view.
+    shared_repository: P and Q both include R. Activity shows a unique instance of each work object in
+      Today, and each distinct observed event once in the calendar.
   open_questions:
-  - Exact navigation controls and transitions, context restoration when data or membership changes, and
-    gesture behavior.
-  - Signal predicates, freshness and coverage, selection details, and disclosure after access changes.
-  ontology_status: Project, Repository, PullRequest and Issue use the selected ontology vocabulary; navigation
-    does not itself establish a domain action, motive or semantic approval of the ontology.
+  - How to present filters and scoped summary signals with accessible alternatives.
+  ontology_status: Project, Repository, PullRequest and Issue use selected ontology vocabulary.
 acceptance:
-- A single-Repository Project reaches its work without a redundant intermediate Repository screen and
-  retains both identities.
-- A multi-Repository Project provides permitted member inspection and routes to each member's work.
-- A selectable Project signal reaches its corresponding work across the applicable Project scope without
-  a Repository-by-Repository detour.
-- Density and return navigation preserve supported context without silently switching scope.
-- Incomplete source observations are not represented as a confirmed empty member or exhaustive selection.
-- Ordinary entry to a multi-Repository Project opens its Project-wide work grid; the member list is available
-  in Project settings.
+- A Project filters the main Activity surface by its current members.
+- A Repository can be selected without creating or opening a Project.
+- Actionable signals retain their origin under 0092 and scope changes retain applicable Activity context.

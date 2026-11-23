@@ -1,8 +1,8 @@
 id: GITVIEW-SPEC-0072
-title: GitView - Project overview order and position
+title: GitView - Project filter and management order
 kind: spec
 created_at: '2026-11-16T11:18:00Z'
-updated_at: '2026-11-16T20:00:50Z'
+updated_at: '2026-11-22T20:26:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0047
@@ -15,6 +15,7 @@ depends_on:
 - GITVIEW-SPEC-0036
 - GITVIEW-SPEC-0073
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0072.yaml
   ux_direction: docs/drafts/ux-zoom-levels-proposal.md
 specification:
@@ -23,9 +24,9 @@ specification:
   - gitview:User
   - gitview:Project
   - gitview:Repository
-  objective: Keep Projects identifiable and the overview position understandable across updates and navigation.
-  authority_boundary: Project overview and identity-preserving navigation are selected. Stable relative
-    order across ordinary refresh and density changes is an agent-authored refinement; initial sort, insertion
+  objective: Keep Projects identifiable and the picker position understandable across updates and navigation.
+  authority_boundary: Projects are listed for Activity filtering and management. Stable relative order
+    across ordinary refresh and density changes is an agent-authored refinement; initial sort, insertion
     order, manual ordering and cross-device synchronization are not selected. When GitHub externally revokes
     access to a private Repository, the retained-data visibility and local access described here apply
     while the relevant account remains active. Independently of revocation, while account B is active,
@@ -37,9 +38,9 @@ specification:
     continuity: Ordinary source refresh or density changes do not themselves reorder existing Projects;
       changing counts is not automatically an urgency sort. Adding or removing a Project does not duplicate
       or reidentify others. This does not establish an initial sort rule.
-    return_position: On return from a Project, maintain its identity as a position or focus anchor when
-      present and available under 0024 and 0073. The same Project may occupy a different cell or viewport
-      coordinate after reflow.
+    return_position: When reopening the picker, maintain the selected Project identity as a position or
+      focus anchor when present and available under 0024 and 0073. The same Project may occupy a different
+      cell or viewport coordinate after reflow.
     missing_anchor: If an anchor is unavailable, preserve the actual context and use a supported fallback
       without presenting a different Project as the original. An incomplete collection read does not prove
       the missing Project was deleted or that a proposed fallback is its definitive successor.
@@ -56,10 +57,10 @@ specification:
       applies; a late response cannot silently restore access or become a newly accepted update. Other
       independently eligible Repositories may continue synchronizing.
   scenarios:
-    refresh_on_return: Projects P, Q and R are in an overview; Q is opened. R's attention count changes
-      on refresh. Returning retains Q as anchor where available and does not reorder Projects merely because
-      R's count changed.
-    partial_read: Q was opened from the overview, but only P is readable when returning and the collection
+    refresh_on_return: Projects P, Q and R are in an overview; Q is chosen as an Activity filter. R's
+      attention count changes on refresh. Reopening the picker retains Q as anchor where available and
+      does not reorder Projects merely because R's count changed.
+    partial_read: Q was selected in the picker, but only P is readable when returning and the collection
       read is incomplete. P may be navigable, while Q is not declared deleted or replaced by P; the limitation
       and recovery remain discoverable.
     revoked_during_gesture: The relevant account remains active throughout this scenario. A saved Project

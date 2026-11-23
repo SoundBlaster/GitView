@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0025
 title: GitView - Project lifecycle and membership
 kind: spec
 created_at: '2026-11-16T08:22:00Z'
-updated_at: '2026-11-16T19:51:27Z'
+updated_at: '2026-11-22T20:26:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0005
@@ -15,6 +15,7 @@ relates_to:
 - GITVIEW-SPEC-0029
 - GITVIEW-SPEC-0047
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0025.yaml
   predecessor_revision: 9bbf79f
   owner_selection: docs/drafts/project-summary-proposal.md
@@ -32,13 +33,9 @@ specification:
   - gitview:removesRepositoryFrom
   objective: Let the operator create and manage local Projects without confusing their identities or changing
     the source Repositories.
-  authority_boundary: The owner selected Project composition, shared Repository membership and the default
-    of one Project per Repository. Persistent default association, its reuse and exact setup or deletion
-    interactions remain agent-authored candidates; this node does not choose a storage mechanism or establish
-    implementation readiness. When GitHub externally revokes access to a private Repository, the retained-data
-    visibility and local access described here apply while the relevant account remains active. Independently
-    of revocation, while account B is active, the account-switch boundary in 0019 applies. Behavior after
-    returning to A is not selected.
+  authority_boundary: Projects are optionally created and managed by the operator. Repository discovery
+    and Activity access are independent of Project creation. External revocation and account switching
+    follow 0019.
   requirements:
     identity: A saved Project has a stable local identity, name, optional description and one or more
       source-identified GitHub Repositories. Project identity is distinct from its name, a Repository
@@ -46,9 +43,8 @@ specification:
     shared_membership: A Repository can belong to several Projects, and a Project can contain Repositories
       from different GitHub organizations. A membership change in one Project does not itself alter another
       Project or mutate the GitHub Repository.
-    default: By default there is one Project per Repository under 0005. How an existing default is identified,
-      reused or recovered remains open; do not assume an arbitrary Project containing that Repository
-      is its default.
+    default: A Repository can be the initial member of an explicitly created Project. Selecting or discovering
+      a Repository in Activity has no Project-creation effect.
     edit: The operator can create, rename and edit a Project and select its members. A valid saved Project
       contains at least one Repository; an invalid attempt to remove the final member does not become
       a confirmed empty Project. Exact controls, name validation and intermediate editing behavior remain
@@ -83,8 +79,7 @@ specification:
       or blindly repeat an operation whose previous effect may still have succeeded; make the limitation
       discoverable.
   open_questions:
-  - Default association or alternative reuse behavior, including recovery when a Repository belongs to
-    several Projects.
+  - How to suggest existing Projects when adding a Repository.
   - Exact creation, editing, name validation, deletion confirmation and local observation-retention behavior.
   - Account and access evidence required for admitting a new Repository and handling an indeterminate
     operation.
@@ -95,8 +90,7 @@ acceptance:
   its members and GitHub organizations.
 - A Repository may belong to multiple Projects; a valid edit to one does not change another Project or
   the GitHub Repository.
-- The default of one Project per Repository does not by itself select a persistent default-association
-  mechanism.
+- Discovering or filtering by a Repository does not create a Project.
 - Rename or transfer with confirmed same Repository identity preserves history and Project memberships.
 - Unavailable configuration or an indeterminate save is not treated as confirmed absence, success or a
   safe duplicate.

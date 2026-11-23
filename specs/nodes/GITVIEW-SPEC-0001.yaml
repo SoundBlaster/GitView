@@ -2,11 +2,14 @@ id: GITVIEW-SPEC-0001
 title: GitView - product intent and scope
 kind: spec
 created_at: '2026-11-15T17:42:00Z'
-updated_at: '2026-11-16T19:20:35Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 depends_on: []
 relates_to: []
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   root_intent: .specgraph/root_intent.md
   discovery_draft: docs/product-discovery.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0001.yaml
@@ -64,16 +67,16 @@ specification:
     local ontology was accepted separately. This status does not claim a working application, full-graph
     approval, or readiness to implement or release.
   product_scope:
-    organization: GitView Projects each contain one or more GitHub repositories. A repository may belong
-      to more than one Project; by default there is one Project per repository. A Project can include
-      repositories from different GitHub organizations.
+    organization: GitView Projects are optional named selections of one or more GitHub repositories. Repositories
+      can belong to several Projects across organizations. Available repository work appears in Activity
+      before any Project is created.
     repository_identity: A source-confirmed rename or transfer of the same GitHub repository preserves
       its identity, history and Project membership. A reused address or name does not itself establish
       identity.
-    current_work: Today is the opening view of current work, not a past-state viewer. It includes unfinished
-      work from earlier days and work completed during the current calendar day in the user's local time
-      zone. A completion on the previous day alone does not qualify an object for the next day's Today;
-      other applicable conditions may do so. Its unfiltered Project grid includes PRs and Issues in all
+    current_work: Today is the opening Activity scale for current work. It includes unfinished work from
+      earlier days and work completed during the current calendar day in the user's local time zone. A
+      completion on the previous day alone does not qualify an object for the next day's Today; other
+      applicable conditions may do so. Its unfiltered account overview includes PRs and Issues in all
       lifecycle states, including merged and closed; explicit filters may hide them. An applicable confirmed
       merged PR leaves an unfinished-only selection, not the unfiltered Today grid; its supported result
       is reflected in the appropriate metric when sufficient evidence exists. A partial or failed refresh
@@ -86,25 +89,19 @@ specification:
       success or zero. The owner wants to notice review threads that have long awaited a reply to the
       latest message; threshold and evidence remain open. For PRs, the primary «Done» indicator means
       merged; show readiness to merge separately, with its predicate and evidence still to be defined.
-    interaction: A Photos-inspired zoomable grid supports inspecting work at different densities using
-      pinch, and navigation from Projects to their work and object overviews. Density changes occur in
-      discrete levels; when a cell reaches its maximum size, pinch enters the corresponding next level
-      when the intended target is unambiguous. Ordinary entry to a multi-Repository Project opens its
-      shared work grid; its Repository list is in Project settings. First-version long-press preview,
-      explicit opening, returning to context and accessible alternatives to gestures are part of the selected
-      direction. Exact transition details and gesture arbitration require refinement; sliding preview
-      and deeper in-app PR exploration are later ideas.
+    interaction: Activity is the primary surface after connecting GitHub. Pinch anchors at its start and
+      settles at a stable checkpoint under 0014. The calendar reveals day events and richer cards in place.
+      Long press and slide update the same preview, which remains after release until dismissed under
+      0015. Explicit opening and accessible alternatives are available. Project and Repository choices
+      filter the same surface. Membership is edited in settings.
     source: GitView offers a path to the original GitHub object and lightweight sharing of supported source
       objects; sharing the local Project itself is not required for the first version; it is an overview,
       not a replacement for GitHub.
-    history: 'Historical measurements and charts are in scope. A viewer reconstructing the Project at
-      an earlier date is not required. The owner envisages a contribution-style calendar as the farthest
-      zoom level: its day cells indicate intensity of work in the selected Project scope, not CI health;
-      calendar time cells and Project or repository cells have different meanings. Further zooming out
-      from Today is the proposed route to that view. Historical Project graphs are recalculated over the
-      selected period using current Project Repository membership, subject to applicable evidence and
-      access; this does not reconstruct past Project membership. Metric units, period, scope and evidence
-      require refinement.'
+    history: Historical measurements and charts are in scope. The activity calendar is the farthest zoom
+      level and its day cells communicate work intensity for the active account and filters rather than
+      CI health. Further pinch out from Today reaches the calendar; zooming in reveals day events continuously
+      under 0018. Historical Project graphs use current Project Repository membership, subject to evidence
+      and access. Metric units and historical event mapping remain open.
     descriptions: The owner selected structured Issue and PR description templates, including Problem,
       Motivation, Expected outcome and References; the PR template also includes Changes and Validation.
       Their application and enforcement for different authoring paths remain to be specified; existing
@@ -159,22 +156,22 @@ specification:
   refinement_boundary: This root establishes product outcomes and the owner-selected scope, not technical
     design or implementation-ready leaf contracts. Its open questions identify work delegated to the applicable
     descendant specifications and future product decisions; they do not automatically choose a solution
-    or certify the descendants. Calendar first-version inclusion, reverse pinch details, ready-to-merge
-    predicate and long-wait threshold remain unselected.
+    or certify the descendants. Detailed return behavior, ready-to-merge predicate and long-wait threshold
+    remain unselected.
 acceptance:
-- The operator can survey Projects and their GitHub repository work, identify attention and supported
-  outcomes, and reach the original GitHub objects.
+- Activity opens after connection and shows available work without Project setup. The operator can identify
+  attention and outcomes, filter the view, and reach the original GitHub objects.
 - Projects contain one or more repositories and can share a repository; repository identity and Project
   membership survive a source-confirmed rename or transfer.
 - Today presents older unfinished work and work completed in the current local calendar day, including
   merged or closed objects unless applicable persistent filters hide them; an object remains one object
   when its state changes.
-- The overview supports discrete zoom and accessible inspection, including first-version long-press preview
-  and explicit opening, while retaining valid Project and selection context.
+- The overview supports continuous semantic zoom and accessible inspection, including long-press preview,
+  sliding between cells and explicit opening, while retaining valid Project and selection context.
 - PR review, CI, discussion and lifecycle remain distinct, with merged PRs represented as the primary
   Done outcome and readiness to merge a separate signal whose predicate remains to be defined.
 - Historical Project graphs use current repository membership, disclose missing evidence, and do not portray
-  unknown history as zero; the envisaged calendar shows daily work intensity rather than CI health.
+  unknown history as zero; the activity calendar shows daily work intensity rather than CI health.
 - Locally stored supported observations remain distinguishable from current source facts; refresh failure
   is visible and confirmed private Repository revocation follows the selected retained-data and account-switch
   boundaries.

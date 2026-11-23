@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0024
 title: GitView - Navigation context and restoration
 kind: spec
 created_at: '2026-11-15T22:00:00Z'
-updated_at: '2026-11-16T19:55:33Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0006
@@ -13,18 +13,20 @@ depends_on:
 relates_to:
 - GITVIEW-SPEC-0015
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0024.yaml
   predecessor_revision: c40ba68
   ontology_context: ontology/packages/gitview/versions/0.2.0/composition-context.yaml
   pinch_scope_decision: conversation_memory/sketches/gitview/revisions/408e46cab5da424d829e0ce07503fd28/metadata.json
+  activityzoom_decision: .specgraph/root_intent.md
 specification:
   ontology_refs:
   - gitview:Project
   - gitview:Repository
   - gitview:PullRequest
   - gitview:Issue
-  objective: Preserve understandable navigation context while moving among Projects, work collections
-    and object overviews.
+  objective: Preserve the user's place in Activity when they change scale or filter, inspect work, and
+    return from overlays.
   authority_boundary: This node refines context and return outcomes without selecting a cold-launch destination,
     specific default-association model, retention mechanism, anchor algorithm or private-data policy beyond
     the selected revocation and A-to-B decisions in 0019. It does not claim implementation readiness.
@@ -33,20 +35,17 @@ specification:
     while account B is active, the account-switch boundary in 0019 applies. Behavior after returning to
     A is not selected.
   requirements:
-    context: Applicable navigation context includes Project identity, Repository scope, period, filters,
-      density and position or focused object when available. These are presentation state, not new domain
-      entities.
-    return: Returning from a PR or Issue retains valid originating Project, scope, applicable period,
-      filters and density and restores a permitted position or focused object by identity where possible.
-      A saved index or matching display name alone does not establish the same object.
+    context: Applicable context includes the active account, optional Project or Repository filter, work
+      kind and lifecycle selection, period, density and visible anchor. A filter changes the selection
+      in place.
+    return: Dismissing an overlay retains the applicable Activity context and the focused object when
+      it remains available by identity.
     changed_origin: If the original object, Repository or Project is unavailable, removed, restricted
       or unverifiable, do not silently substitute another object or scope as the original. Distinguish
       a confirmed change from an unobserved or incomplete result; provide an available access-safe fallback
       or recovery path appropriate to the supported facts.
-    density: Changing density within a scope does not itself change the selected Project, Repository scope,
-      period or filters. Independent updates may change the supported collection and retain their own
-      observation context. At the maximum cell-size boundary an intentional pinch transition to the next
-      level follows 0014 while retaining the intended target and applicable context.
+    density: Changing scale preserves scope, kind, lifecycle and applicable period. Calendar and day zoom
+      follow 0018.
     filters: Explicitly selected lifecycle filters persist and restore when applicable under 0007. The
       selected historical merged counter exception under 0047 is a temporary transition override and does
       not itself rewrite the saved preference. Other signal-origin transitions retain the actual applicable
@@ -80,7 +79,6 @@ acceptance:
   density when available.
 - Missing or inaccessible context is not silently replaced with a different object or treated as a confirmed
   empty collection.
-- Before the maximum-size boundary, pinch density changes preserve scope, period and filters; an intentional
-  boundary transition follows 0014, and independent source changes remain distinguishable.
+- Pinch density changes preserve scope, period and filters; independent source changes remain distinguishable.
 - Saved filters and the limited historical merged-counter override follow 0007 and 0047 without silently
   rewriting preferences.

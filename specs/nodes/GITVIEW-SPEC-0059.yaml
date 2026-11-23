@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0059
 title: GitView - Repository discovery and selection continuity
 kind: spec
 created_at: '2026-11-16T11:27:00Z'
-updated_at: '2026-11-16T19:51:27Z'
+updated_at: '2026-11-22T20:26:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0019
@@ -13,6 +13,7 @@ depends_on:
 - GITVIEW-SPEC-0038
 - GITVIEW-SPEC-0045
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0059.yaml
 specification:
   ontology_refs:
@@ -24,15 +25,9 @@ specification:
   - gitview:Project
   objective: Let the operator find and choose Repositories without confusing incomplete discovery, pending
     choices or saved Project membership.
-  authority_boundary: Selecting eligible Repositories and one Project per Repository as the default are
-    selected; a Repository can belong to multiple Projects. If multiple Repositories are supported in
-    default setup, it corresponds to a separate Project for each Repository under 0045. Search and continuity
-    requirements are refinements; the default-association and reuse mechanisms, exact search controls,
-    multi-selection, source pagination, authorization method and admission mechanism remain open. This
-    node does not establish actual source permissions or a live GitHub integration. When GitHub externally
-    revokes access to a private Repository, the retained-data visibility and local access described here
-    apply while the relevant account remains active. Independently of revocation, while account B is active,
-    the account-switch boundary in 0019 applies. Behavior after returning to A is not selected.
+  authority_boundary: Projects are optionally created and managed by the operator. Repository discovery
+    and Activity access are independent of Project creation. External revocation and account switching
+    follow 0019.
   requirements:
     scope: Attribute results to their supported source account, query or selection scope, access context
       and coverage. Independently available choices remain usable when the result is partial, with the

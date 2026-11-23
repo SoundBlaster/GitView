@@ -1,8 +1,8 @@
 id: GITVIEW-SPEC-0015
-title: GitView - Preview and future sliding inspection
+title: GitView - Preview and sliding inspection
 kind: spec
 created_at: '2026-11-15T21:23:00Z'
-updated_at: '2026-11-16T19:45:17Z'
+updated_at: '2026-11-22T20:27:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0014
@@ -11,6 +11,9 @@ depends_on:
 - GITVIEW-SPEC-0009
 relates_to: []
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
+  activityzoom_decision: .specgraph/root_intent.md
+  activityzoom_prototype: Proto/ActivityZoom/ActivityZoom/ActivitySemanticZoom.swift
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0015.yaml
   predecessor_revision: 852649f
   owner_direction: docs/drafts/ux-preview-interactions.md
@@ -23,16 +26,14 @@ specification:
   - gitview:PullRequest
   - gitview:Issue
   objective: Let the operator inspect an object without losing the surrounding bird's-eye overview.
-  authority_boundary: The owner requested long-press preview in the first version and described a later
-    sliding rich preview. Exact native components, activation of sliding, arbitration and access policy
-    require refinement; no implementation is established. When GitHub externally revokes access to a private
-    Repository, the retained-data visibility and local access described here apply while the relevant
-    account remains active. Independently of revocation, while account B is active, the account-switch
-    boundary in 0019 applies. Behavior after returning to A is not selected.
+  authority_boundary: Long-press inspection and the ActivityZoom sliding bubble behavior are selected.
+    Release scheduling, native components, precise timing and gesture arbitration require refinement.
+    First-version static preview and local retention after confirmed private Repository revocation remain
+    selected. While account B is active, the account-switch boundary in 0019 applies.
   requirements:
-    first_version: A recognized long press on an eligible Project, Repository, PR or Issue opens a static
-      preview of that same object, exposing additional available permitted details readably without leaving
-      the overview. The operator can explicitly open that object or dismiss the preview without navigating.
+    first_version: A recognized long press on an eligible Project, Repository, PR or Issue shows readable
+      available permitted details without leaving the overview. Explicit opening and dismissal remain
+      available. Activity supports sliding inspection over eligible work, day and event cells.
     identity: The preview and any explicit opening retain the selected object's identity and permitted
       source context; an object with the same visible name or number is not substituted. Apply the current
       access policy.
@@ -41,11 +42,11 @@ specification:
       be verified, provide an available meaningful fallback without silently claiming the old scope.
     accessibility: Offer accessible alternatives to long press for preview, dismissal and direct object
       opening. Direct opening does not replace access to preview.
-    later_sliding: A later rich preview can update a single bubble as the operator moves across cells,
-      inspecting objects without navigating into each and without leaving the dense overview. Its content
-      corresponds to the current object under the finger; a delayed result for a prior object is not presented
-      as the current object's details. This is not a first-version prerequisite. Long press as its activation
-      remains a hypothesis; pointer hover is optional and is not available on every device.
+    sliding: After long press activates inspection, moving the held finger over another eligible cell,
+      including a day or event updates the same bubble without navigation. The bubble follows the inspection
+      point while remaining legible, and remains visible after release. A tap dismisses it. Delayed details
+      for a previous object are not presented as the current selection. Preserve accessible alternatives
+      and the explicit open path for supported objects.
     observation: Unknown or stale displayed details keep their limitations; a preview must not establish
       success or identity from missing data or bypass applicable restrictions.
     revoked_private: For a private Repository whose access revocation is explicitly established under
@@ -60,17 +61,17 @@ specification:
       PR in R when eligible.
     dismiss: Dismissing a preview from a filtered dense grid retains its valid scope, filter and density
       without opening the object.
-    later_slide: In the later sliding mode, moving over three cells changes the same preview without opening
-      three screens.
-    later_delayed_result: In the later mode the finger moves from A to B while a result for A is delayed;
-      A's late details are not shown as B's, and the bubble remains associated with the current object.
+    slide: Long press a day or event and slide across three eligible cells; the same bubble updates for
+      each. Release keeps the last inspected details visible; tapping dismisses it.
+    delayed_result: The finger moves from A to B while a result for A is delayed; A is not shown as B
+      and the bubble stays associated with B.
     revoked_while_open: The relevant account remains active throughout this scenario. A private PR preview
       is open when revocation is explicitly confirmed. Keep its already saved permitted details visible
       with the revocation indication and supported update time when known, without a source fetch or invented
       time; follow 0019 for late responses.
   open_questions:
   - Native preview and context-menu behavior, gesture coordination, cancellation and changed-origin fallback.
-  - Sliding activation, release and edge behavior; applicability of pointer hover.
+  - Exact gesture arbitration, bubble edge placement and applicability of pointer hover.
   - Display, accessibility, freshness and access details for each object kind.
   ontology_status: Project, Repository, PullRequest and Issue use the selected ontology vocabulary; preview
     is an interaction, not a new domain entity.
@@ -79,7 +80,7 @@ acceptance:
   object on recognized long press without leaving the overview, and offers explicit open and dismissal.
 - Accessible non-long-press paths support preview, dismissal and direct opening.
 - Valid origin context is retained on dismissal or return; an invalid origin is not silently substituted.
-- Sliding rich inspection remains a later direction with activation and gesture details open.
+- Long press followed by sliding updates one bubble; release retains it and a tap dismisses it.
 - An already open preview of saved permitted private data remains visible on confirmed revocation with
   its indication and supported update time when known, without implying source access. Visibility and
   local access follow the active-account and A-to-B boundary in 0019.

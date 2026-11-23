@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0004
 title: GitView - Main overview
 kind: spec
 created_at: '2026-11-15T21:26:00Z'
-updated_at: '2026-11-16T19:42:49Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0001
@@ -15,6 +15,7 @@ relates_to:
 - GITVIEW-SPEC-0007
 - GITVIEW-SPEC-0047
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0004.yaml
   predecessor_revision: 32f79fa
   root_intent: .specgraph/root_intent.md
@@ -27,63 +28,41 @@ specification:
   - gitview:User
   - gitview:Project
   - gitview:Repository
-  objective: Let the operator quickly survey Projects, see where work is progressing or needs attention,
-    and open the relevant work.
-  authority_boundary: This node records the selected Project overview and its relation to work. Exact
-    cold-launch navigation, restoration, layout and access behavior remain to be refined; the current-work
-    Today mode is not itself a required historical viewer. No native implementation is established. When
-    GitHub externally revokes access to a private Repository, the retained-data visibility and local access
-    described here apply while the relevant account remains active. Independently of revocation, while
-    account B is active, the account-switch boundary in 0019 applies. Behavior after returning to A is
-    not selected.
+  objective: Give the operator a compact overview of work across the connected GitHub account's available
+    repositories and a short route from a signal to its source.
+  authority_boundary: Activity is the primary workspace after connection. Project remains the local organization
+    concept defined by 0005. Source access and retained-data disclosure follow 0019.
   requirements:
-    projects: Provide an overview of saved GitView Projects whose representation is permitted, identifiable
-      where their information is permitted, with available work and attention signals inspectable. Project
-      means a user-defined collection of Repositories, not a GitHub organization.
-    summary: Preserve the actual scope, unit, observation and coverage of Project summaries under 0047;
-      do not silently add overlapping Project totals as unique portfolio totals.
-    navigation: The operator can open a selected Project and use actionable Project signals to reach corresponding
-      scoped work under 0006. The Today work selection follows 0007; ordinary entry to a multi-Repository
-      Project opens its Project-wide work grid, and its Repository list is available in Project settings.
-      Today is the opening current-work mode, not a decision that the work grid must be the first app
-      screen; cold-launch navigation remains open.
-    data_states: Distinguish confirmed empty local Project collection from incomplete or unobserved data,
-      stale results and refresh failure. A failed refresh retains eligible prior observations and exposes
-      scoped failure and supported observation time according to 0003; missing data is not confirmed absence.
-    presentation: Use the selected Photos-inspired grid with pinch and multiple density levels within
-      a scope under 0014, and Apple system look, with accessible alternatives to gestures and color-only
-      distinctions. Exact density, controls and how details fit at different scales require refinement.
-    context: Changing density and opening or returning from an object retain valid Project, selection
-      and permitted source context; do not silently switch to an unrelated Project when the original cannot
-      be established.
-    revoked_private: When GitHub confirms access revocation for a private Repository, keep its saved Project
-      and available local information for the affected Repository visible as last known with the revocation
-      indication and supported update time when known. Stop synchronization for the affected Repository
-      and retain a discoverable path to access recovery or explicit local deletion under 0019. Other account-change
-      disclosure cases remain open.
+    entry: Opening or restoring a connected account opens Activity directly. The initial unfiltered scope
+      includes eligible repositories discovered for that account, including repositories outside every
+      Project. No Project must be created, opened or selected.
+    surface: Today is the opening scale for surveying live work. The user can zoom out to the calendar
+      or inspect a day at greater detail within Activity. The calendar expresses observed daily volume.
+      At closer scales, work cells show applicable status and attention cues with accessible equivalents.
+    filters: Activity exposes Project and Repository as source choices together with independent kind
+      and lifecycle filters. The same source and kind choices apply across scales. A Project expands to
+      its current confirmed repositories. Use source identity to deduplicate shared repositories, work
+      objects within Today and distinct observed events within history. Make the active filter visible
+      and allow reset to the broad account scope.
+    inspection: Long press reveals a preview over Activity. Sliding across eligible cells updates that
+      preview without changing the selected scale or filter. The operator can inspect a supported card,
+      copy or share its eligible source link, or open the original on GitHub.
+    data_states: Show available saved work and accurately disclose loading, incomplete coverage and refresh
+      failure with the supported observation time. The account boundary and retained local data after
+      external private-repository revocation follow 0019.
   scenarios:
-    choose_project: Several identifiable permitted Projects are visible. The operator selects one and
-      can reach its work in that context.
-    partial: A Project has incomplete source observations. Present available Project information and disclose
-      the limitation according to the applicable disclosure policy rather than presenting work as confirmed
-      empty. Confirmed private Repository revocation retains the saved Project and affected local data
-      visibly under 0019; other account-change disclosure cases remain open.
-    signal: Selecting a Project's failed-CI signal opens its corresponding selection in that Project,
-      with permitted source context.
+    first_use: A connected account has accessible repositories and zero saved Projects. Its available
+      PR and Issue work is reachable within Activity and a repository can be chosen directly.
+    issue_trend: An operator notices an Issue and chooses its Repository or a Project and Issue as filters.
+      The same calendar shows the corresponding daily activity at the current period.
+    return: Dismissing a preview or a filter sheet reveals the same Activity workspace with the applicable
+      filters, period and detail level.
   open_questions:
-  - First launch and subsequent launch restoration, exact interaction order.
-  - Exact layout and accessible control placement across densities, and disclosure of restricted Project
-    information.
-  - Local collection coverage, loading, failure and ordering contracts in detailed scenarios.
-  ontology_status: User, Project and Repository use the selected ontology vocabulary; an overview is a
-    presentation, not a new domain entity.
+  - Exact cold-launch zoom restoration, calendar periods and source and historical coverage.
+  - Whether choosing several Repository or Project values simultaneously is useful.
+  ontology_status: User, Project and Repository use selected ontology terms. Activity denotes a view.
 acceptance:
-- Permitted Projects are identifiable and their available work and attention are inspectable.
-- Project and actionable-signal navigation preserve applicable scope and source context.
-- An unobserved or failed source refresh does not become a confirmed empty Project or an invented success
-  time.
-- The overview remains operable without reliance on color or a single gesture.
-- Confirmed private Repository revocation keeps the saved Project and available local information for
-  the affected Repository visible with its indication and supported time when known, and preserves recovery
-  or explicit local deletion under 0019. Visibility and local access follow the active-account and A-to-B
-  boundary in 0019.
+- Connecting an account with no Projects still opens an overview of supported work.
+- A repository outside Projects is visible and filterable when eligible.
+- Source, work-kind and lifecycle filters change the Activity selection at every scale.
+- The operator can inspect work and reach its original source while retaining the Activity context.

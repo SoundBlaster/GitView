@@ -2,7 +2,7 @@ id: GITVIEW-SPEC-0091
 title: GitView - Work scope as Project membership changes
 kind: spec
 created_at: '2026-11-16T12:28:00Z'
-updated_at: '2026-11-16T19:55:33Z'
+updated_at: '2026-11-22T20:24:00Z'
 status: specified
 refines:
 - GITVIEW-SPEC-0074
@@ -19,6 +19,7 @@ depends_on:
 - GITVIEW-SPEC-0073
 - GITVIEW-SPEC-0089
 sources:
+  unified_activity_decision: .specgraph/root_intent.md
   predecessor_draft: docs/drafts/GITVIEW-SPEC-0091.yaml
   project_model: docs/drafts/project-summary-proposal.md
   multi_repository_entry_decision: conversation_memory/sketches/gitview/revisions/35c247299c0b447dbe280e0d9a3bfbd9/metadata.json
@@ -31,23 +32,18 @@ specification:
   - gitview:Issue
   - gitview:projectIncludesRepository
   objective: Preserve the operator's actual Project or Repository work scope as Project membership changes.
-  authority_boundary: A Project contains one or more Repositories, and a Repository may belong to several
-    Projects. Ordinary entry to a multi-Repository Project is Project-wide; this node distinguishes it
-    from an explicitly selected Repository route. When GitHub externally revokes access to a private Repository,
-    the retained-data visibility and local access described here apply while the relevant account remains
-    active. Independently of revocation, while account B is active, the account-switch boundary in 0019
-    applies. Behavior after returning to A is not selected.
+  authority_boundary: Selecting a Project in Activity follows its current confirmed membership. Direct
+    Repository selection is independent of membership. External revocation and account switching follow
+    0019.
   requirements:
-    scope_intent: Distinguish a Project-wide work selection from an explicitly selected Repository within
-      a Project, even if the Project currently has only one member. Density or source refresh does not
-      silently change the chosen scope.
+    scope_intent: Distinguish an Activity Project filter from a direct Repository filter even if the Project
+      has just one member. Density or refresh keeps the chosen scope.
     confirmed_expansion: When a saved membership edit adds Repository B to Project P, an existing P-wide
       selection reevaluates against P's confirmed new member set while retaining the valid Project, period,
       filters and density. Prior complete observations for A alone do not establish B's work or complete
       coverage for A and B under 0044.
-    explicit_repository: When the operator is viewing explicitly selected Repository A within P, adding
-      B does not silently widen the selection to B. If A is removed from P, do not silently substitute
-      B or another Project; identify the changed origin and offer a supported route under 0024.
+    explicit_repository: A direct Repository A selection remains A when Project P adds B or removes A.
+      If A itself becomes unavailable, preserve or disclose the limited context under 0024.
     confirmed_contraction: A saved membership removal changes the Project-wide scope without proving source
       deletion or erasing independently retained data. Another Project containing the same Repository
       retains its own membership and observation context.
@@ -58,8 +54,8 @@ specification:
     open_object: An already open preview or object that remains available under the applicable context
       stays available with its supported identity through a membership edit; it does not silently become
       a different object. On dismissal or return restore the actual valid in-session origin or explain
-      its limitation under 0024 and 0031, without inventing a new intermediate route. This preserves the
-      actual origin without changing the selected Project-wide ordinary entry for a later fresh entry.
+      its limitation under 0024 and 0031, without inventing a new intermediate route. The saved Activity
+      filter retains its own scope.
     access: Confirmed GitHub revocation of private Repository access for the relevant account does not
       hide already saved local Project or Repository information under 0019. Keep its indication and supported
       update time when known, stop syncing the affected Repository and do not claim renewed access.
@@ -69,17 +65,16 @@ specification:
     expanded_project: A Project-wide Today selection for P contains Repository A; a saved edit adds B,
       whose work is unobserved. Preserve P and active period and filters, include B in the scope and mark
       B's work coverage incomplete rather than zero.
-    explicit_narrow_scope: The operator explicitly views A within P; a saved edit adds B. The work selection
-      remains A until the operator explicitly changes scope.
-    removed_origin: P contains A and B, and the operator views B explicitly. A saved edit removes B while
-      P remains valid. Explain the changed origin rather than silently opening A or another Project.
+    explicit_narrow_scope: The operator selects A directly in Activity; a saved edit adds B. The work
+      selection remains A until the operator explicitly changes scope.
+    removed_origin: P loses B while the operator has independently filtered Activity by B. That edit alone
+      does not change the Repository filter.
     preview_member_replaced: P contains A and an A PR preview is open from P-wide Today. A valid saved
       edit replaces A with B while the preview remains available. Keep the same preview until dismissal;
       then return to the valid P scope for B with its actual coverage or explain a limitation, without
       substituting a B object for the previewed PR or claiming A was deleted from the source.
-    direct_route_return: The operator entered P-wide work directly from the portfolio when P had one member;
-      P later gains another member. Return to the actual valid portfolio origin rather than inventing
-      an intermediate member-overview step; a later ordinary Project entry opens Project-wide work.
+    direct_route_return: P gains a second member while its Project filter is active. Activity continues
+      to show that filter, with coverage for the new membership reported separately.
     signal_member_change: A failed-CI signal was observed for P members A and B; P changes to A and C,
       whose work is unobserved. Preserve the old signal's A-and-B context and do not label it a complete
       current A-and-C result; any new supported selection retains incomplete coverage for C.
